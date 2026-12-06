@@ -1,4 +1,4 @@
-// Field 1.1: "Flip". One tap: the wall you cling to pushes you away and the
+// Domain 1.1: "Flip". One tap: the wall you cling to pushes you away and the
 // gate across the corridor pulls you in.
 {
   id: "1.1",

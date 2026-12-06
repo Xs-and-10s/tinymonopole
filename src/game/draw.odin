@@ -24,14 +24,14 @@ import "../world"
 
 Color :: [4]f32
 
-POS         :: Color{1.00, 0.60, 0.12, 1}
-POS_LIGHT   :: Color{1.00, 0.84, 0.48, 1}
-NEG         :: Color{0.30, 0.32, 0.95, 1}
-NEG_LIGHT   :: Color{0.60, 0.62, 1.00, 1}
-NEUTRAL     :: Color{0.92, 0.91, 0.86, 1}
-GROUND      :: Color{0.020, 0.024, 0.034, 1} // outside the Field
-FIELD_FLOOR :: Color{0.050, 0.058, 0.078, 1}
-HOLE_RIM    :: Color{0.78, 0.74, 0.95, 1}
+POS          :: Color{1.00, 0.60, 0.12, 1}
+POS_LIGHT    :: Color{1.00, 0.84, 0.48, 1}
+NEG          :: Color{0.30, 0.32, 0.95, 1}
+NEG_LIGHT    :: Color{0.60, 0.62, 1.00, 1}
+NEUTRAL      :: Color{0.92, 0.91, 0.86, 1}
+GROUND       :: Color{0.020, 0.024, 0.034, 1} // outside the Domain
+DOMAIN_FLOOR :: Color{0.050, 0.058, 0.078, 1}
+HOLE_RIM     :: Color{0.78, 0.74, 0.95, 1}
 
 AURA_ALPHA :: 0.13 // force auras at the body's surface
 
@@ -158,7 +158,7 @@ aura :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, radius, range: f32, col: Col
 }
 
 // ---------------------------------------------------------------------------
-// Stars: screen space, so they stay put while a Field turns.
+// Stars: screen space, so they stay put while a Domain turns.
 
 STAR_COUNT :: 140
 
@@ -220,7 +220,7 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	sdl.SetRenderDrawColorFloat(r, GROUND.r, GROUND.g, GROUND.b, 1)
 	sdl.RenderClear(r)
 
-	// Fade the whole Field in and out with the flow.
+	// Fade the whole Domain in and out with the flow.
 	fade: f32 = 1
 	switch s.phase {
 	case .Entering:
@@ -232,9 +232,9 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	case .Playing:
 	}
 
-	// The Field's floor, then the stars over everything.
+	// The Domain's floor, then the stars over everything.
 	corners := [4]Vec2{{0, 0}, {f.size.x, 0}, f.size, {0, f.size.y}}
-	fill(r, v, corners[:], with_alpha(FIELD_FLOOR, fade))
+	fill(r, v, corners[:], with_alpha(DOMAIN_FLOOR, fade))
 	draw_stars(s, r)
 	draw_edges(r, v, f, fade)
 
@@ -249,8 +249,8 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	sdl.RenderPresent(r)
 }
 
-// The Field's edges are neutral walls: draw them as a faint off-white frame.
-draw_edges :: proc(r: ^sdl.Renderer, v: View, f: ^world.Field, fade: f32) {
+// The Domain's edges are neutral walls: draw them as a faint off-white frame.
+draw_edges :: proc(r: ^sdl.Renderer, v: View, f: ^world.Domain, fade: f32) {
 	col := with_alpha(NEUTRAL, 0.22 * fade)
 	t: f32 = 0.05
 	capsule(r, v, {0, 0}, {f.size.x, 0}, t, col)
@@ -406,8 +406,8 @@ safe_area :: proc(r: ^sdl.Renderer, fw, fh: f32) -> (x, y, w, h: f32) {
 	return f32(rect.x) * sx, f32(rect.y) * sy, f32(rect.w) * sx, f32(rect.h) * sy
 }
 
-// Debug builds only: which Field, and how many tries. Not part of the game.
-draw_dev_label :: proc(s: ^State, r: ^sdl.Renderer, f: ^world.Field) {
+// Debug builds only: which Domain, and how many tries. Not part of the game.
+draw_dev_label :: proc(s: ^State, r: ^sdl.Renderer, f: ^world.Domain) {
 	scale := max(math.round(min(s.screen.x, s.screen.y) * 0.022 / sdl.DEBUG_TEXT_FONT_CHARACTER_SIZE), 1)
 	str := fmt.ctprintf("%s  try %d%s", f.id, s.attempts + 1, s.phone_mode ? "  phone" : "")
 	sdl.SetRenderScale(r, scale, scale)

@@ -14,6 +14,20 @@ negative, never both and never neutral.
 Like charges repel and opposite charges attract. Everything in the game comes
 from when you flip.
 
+## Terms
+
+These words have one meaning each, in docs, code and level files.
+
+- **Level**: a numbered group of Domains (Level 1).
+- **Domain**: one playable area, the unit between gates (Domain `1.2`). It
+  was called a "Field" before 2026-12-06.
+- **Field**: an entity's area of effect around it, where it pushes or pulls
+  you. A gate's field pulls you in when you're its opposite charge; a black
+  hole's field pulls you whatever your charge. Never used for a Domain.
+- **Range**: how far a field reaches, measured from the entity's surface to
+  the orb's edge. The force fades to zero exactly at the range, which is
+  where the entity's aura ends. It is the `range` key in Domain files.
+
 ## Visual language
 
 The colours carry the rules, so they must read instantly.
@@ -31,36 +45,37 @@ The colours carry the rules, so they must read instantly.
   where you flipped. A flip pops the orb and sends out a ring in the new
   colour.
 - Every charged thing has a faint **aura** in its colour that fades to
-  nothing exactly where its force ends. You can read reach without text.
-- Black holes cast a dark "shadow" over their pull radius, a little lensing
+  nothing exactly where its field ends (its range). You can read range
+  without text.
+- Black holes cast a dark "shadow" over their field, a little lensing
   glow, and specks spiralling in. The specks show that the pull doesn't care
   about charge.
 - Gates are thicker than walls, have posts at both ends, and exit gates
   pulse. The gate you came in by (the entry gate) is dimmed.
-- No text in play. Debug builds show the Field id in a corner, for
+- No text in play. Debug builds show the Domain id in a corner, for
   development only.
 
 ## Structure
 
-- The game is divided into **Levels**; a Level is a run of **Fields**
-  (e.g. Field `1.2`). A Field may be one puzzle or several.
-- Every Field ends at an **exit gate**. You pass through a gate by being the
+- The game is divided into **Levels**; a Level is a run of **Domains**
+  (e.g. Domain `1.2`). A Domain may be one puzzle or several.
+- Every Domain ends at an **exit gate**. You pass through a gate by being the
   *opposite* charge to it, so it attracts you. While you share its charge it
   repels you and is solid.
-- The Field you arrive in starts at the gate you left by, now an **entry
+- The Domain you arrive in starts at the gate you left by, now an **entry
   gate**: it keeps its charge and position on screen, and you keep your
   polarity. It is a charged wall; you can't leave through it.
-- The Field's edges are solid neutral walls. **(provisional)**
-- Touching a black hole's core restarts the Field, polarity reset to the
-  Field's start. There are no lives or score. **(provisional)**
-- After the last Field of the slice, play continues from 1.1. **(provisional)**
+- The Domain's edges are solid neutral walls. **(provisional)**
+- Touching a black hole's core restarts the Domain, polarity reset to the
+  Domain's start. There are no lives or score. **(provisional)**
+- After the last Domain of the slice, play continues from 1.1. **(provisional)**
 
 ### Orientation
 
-Each Field is landscape or portrait, and the game sets it. The app is locked
-to portrait, and **a landscape Field is drawn rotated a quarter turn**: the
+Each Domain is landscape or portrait, and the game sets it. The app is locked
+to portrait, and **a landscape Domain is drawn rotated a quarter turn**: the
 player turns the phone counterclockwise (top to the left). Changing
-orientation between Fields is a 0.7 s animation where the new Field swings
+orientation between Domains is a 0.7 s animation where the new Domain swings
 round into place, scaled to stay on screen.
 
 This is done in our renderer rather than by asking iOS to rotate, so it's
@@ -69,14 +84,14 @@ instant, identical on iOS, Android and desktop, and needs no input mapping
 **(provisional: one fixed direction; reading the accelerometer to pick the
 side the player is holding is a later improvement)**
 
-A mid-Field orientation change is sketched below (Field 1.8) but not built.
+A mid-Domain orientation change is sketched below (Domain 1.8) but not built.
 
 ## Force model
 
 The physics should feel good, not be real. All of it is in
 `src/world/world.odin`, with the tuning constants at the top.
 
-**Units.** World units, y down. A Field's short side is about 10 units. The
+**Units.** World units, y down. A Domain's short side is about 10 units. The
 orb's radius is 0.35. The simulation steps at a fixed 120 Hz, so it's
 deterministic and frame-rate independent.
 
@@ -104,7 +119,7 @@ wall pushes perpendicular to itself, like a field line.
 
 with the softening `0.8` keeping it finite near the core, faded out
 smoothly between 60% and 100% of its range (default 9) so it, too, has an
-edge. Default mass 140; Field 1.2 uses 180. The core radius (0.65) is the
+edge. Default mass 140; Domain 1.2 uses 180. The core radius (0.65) is the
 point of no return.
 
 **Clamps and feel.**
@@ -120,9 +135,9 @@ point of no return.
 - An exit gate counts as passed when you're within 0.06 of it while
   opposite in charge.
 
-## Field files
+## Domain files
 
-Fields are data: one JSON5 file per Field in `fields/`, embedded in the game
+Domains are data: one JSON5 file per Domain in `domains/`, embedded in the game
 at compile time and hot-reloaded on desktop. The format is in
 [levels.md](levels.md). Each file carries a `solution` (tap times) that the
 headless tests play to prove it can be finished, and the tests also check
@@ -130,7 +145,7 @@ that waiting without tapping can't finish it.
 
 ## Level 1
 
-Each Field introduces or combines one idea, with no tutorial text.
+Each Domain introduces or combines one idea, with no tutorial text.
 Difficulty ramps gently; orientation alternates so turning the phone becomes
 part of the rhythm.
 
@@ -163,7 +178,7 @@ One tap.
 
 **1.4 "Changeover" (portrait).** A rail fires you up toward a gate of the
 *same* charge the rail needs you to be. Flip after leaving the rail, not
-before (flip early and the rail drags you back). First Field where timing
+before (flip early and the rail drags you back). First Domain where timing
 matters, with a forgiving window, and where a second tap matters. Two taps.
 
 **1.5 "Bumpers" (landscape).** Neutral blocks hide a straight line to the
@@ -186,8 +201,8 @@ cling, roll to the tip, flip to be kicked up past a black hole's slingshot
 into the gate.
 
 **1.8 "Turnabout" (portrait, then landscape).** The finale combines a rail,
-an orbit and a black hole, and turns the screen mid-Field: *new: turn
-trigger*, a line that when crossed rotates the Field (the same quarter-turn
+an orbit and a black hole, and turns the screen mid-Domain: *new: turn
+trigger*, a line that when crossed rotates the Domain (the same quarter-turn
 animation, with a brief slow-motion so the player can turn the phone). The
 exit gate leads to Level 2.
 
@@ -199,14 +214,14 @@ kept portable; see README), accelerometer-based landscape side.
 ## Open questions for Mark
 
 1. **Landscape direction and rotation approach.** The game locks the phone
-   to portrait and draws landscape Fields rotated, phone turned
+   to portrait and draws landscape Domains rotated, phone turned
    counterclockwise. OK, or should iOS rotate the interface (slower, OS
    animation, different per platform)?
-2. **Black holes.** Touching the core restarts the Field. Or should it be
+2. **Black holes.** Touching the core restarts the Domain. Or should it be
    softer (e.g. spat back out at the entry gate)?
-3. **Getting stuck.** Every Field so far can always be recovered by tapping.
+3. **Getting stuck.** Every Domain so far can always be recovered by tapping.
    Do you want a restart gesture anyway (e.g. two-finger tap), knowing it
    breaks "one input"?
-4. **Edges.** Field edges are solid neutral walls. Alternatively, leaving the
-   Field could restart it, which allows more open-looking Fields.
+4. **Edges.** Domain edges are solid neutral walls. Alternatively, leaving the
+   Domain could restart it, which allows more open-looking Domains.
 5. **End of the slice** loops back to 1.1 with no end card. Fine for now?

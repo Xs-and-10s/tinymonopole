@@ -5,7 +5,7 @@ charged orb; the only input is a tap anywhere, which flips your polarity.
 Like charges repel, opposite charges attract.
 
 - Game design: [docs/design.md](docs/design.md)
-- Field file format: [docs/levels.md](docs/levels.md)
+- Domain file format: [docs/levels.md](docs/levels.md)
 
 The infrastructure (SDL main callbacks, entry points, build scripts, XcodeGen
 project) is copied from Sinefield, with its network code left out: Tiny
@@ -13,24 +13,24 @@ Monopole is offline-only.
 
 ## Layout
 
-| Path                       | What                                                                    |
-|----------------------------|-------------------------------------------------------------------------|
-| `src/app.odin`             | SDL3 main callbacks: init, iterate, event, quit. Lifecycle and input.   |
-| `src/entry.odin`           | Entry points: Odin `main` on desktop, exported `tinymonopole_main` on iOS. |
-| `src/world/`               | The simulation: Field data, force model, collisions. No SDL.            |
-| `src/game/game.odin`       | Game state, taps, Field-to-Field flow.                                  |
-| `src/game/fields.odin`     | The Field library: embedded, or hot-reloaded from disk on desktop.      |
-| `src/game/view.odin`       | Fitting a Field to the screen; rotating landscape Fields on a portrait phone. |
-| `src/game/draw.odin`       | Rendering and the colour palette.                                       |
-| `fields/`                  | One JSON5 file per Field.                                               |
-| `tests/fields/`            | Headless tests: every Field's solution works, waiting doesn't.          |
-| `tools/tune/`              | Plays a Field file headless and prints the orb's path.                  |
-| `tools/shot/`              | Renders game frames headless to BMP (offscreen SDL, software renderer). |
-| `ios/project.yml`          | XcodeGen spec for the iOS app target.                                   |
-| `ios/main.c`               | Three-line C `main` that calls into the Odin library.                   |
-| `scripts/run_desktop.sh`   | Build and run on macOS/Linux, with Field hot reload.                    |
-| `scripts/build_ios_lib.sh` | Build `libtinymonopole.a` for device or simulator. Xcode runs it.       |
-| `scripts/fetch_sdl_ios.sh` | Download `SDL3.xcframework` into `vendor/` (iOS, and macOS desktop).    |
+| Path                       | What                                                                            |
+|----------------------------|---------------------------------------------------------------------------------|
+| `src/app.odin`             | SDL3 main callbacks: init, iterate, event, quit. Lifecycle and input.           |
+| `src/entry.odin`           | Entry points: Odin `main` on desktop, exported `tinymonopole_main` on iOS.      |
+| `src/world/`               | The simulation: Domain data, force model, collisions. No SDL.                   |
+| `src/game/game.odin`       | Game state, taps, Domain-to-Domain flow.                                        |
+| `src/game/domains.odin`    | The Domain library: embedded, or hot-reloaded from disk on desktop.             |
+| `src/game/view.odin`       | Fitting a Domain to the screen; rotating landscape Domains on a portrait phone. |
+| `src/game/draw.odin`       | Rendering and the colour palette.                                               |
+| `domains/`                 | One JSON5 file per Domain.                                                      |
+| `tests/domains/`           | Headless tests: every Domain's solution works, waiting doesn't.                 |
+| `tools/tune/`              | Plays a Domain file headless and prints the orb's path.                         |
+| `tools/shot/`              | Renders game frames headless to BMP (offscreen SDL, software renderer).         |
+| `ios/project.yml`          | XcodeGen spec for the iOS app target.                                           |
+| `ios/main.c`               | Three-line C `main` that calls into the Odin library.                           |
+| `scripts/run_desktop.sh`   | Build and run on macOS/Linux, with Domain hot reload.                           |
+| `scripts/build_ios_lib.sh` | Build `libtinymonopole.a` for device or simulator. Xcode runs it.               |
+| `scripts/fetch_sdl_ios.sh` | Download `SDL3.xcframework` into `vendor/` (iOS, and macOS desktop).            |
 
 ## How it fits together
 
@@ -46,10 +46,10 @@ desktop.
   Xcode links it with `SDL3.xcframework`. `ios/main.c` calls the exported
   `tinymonopole_main`, which starts the Odin runtime, then `SDL_RunApp` →
   `UIApplicationMain` → `SDL_EnterAppMainCallbacks`.
-- **Orientation:** the app is locked to portrait. Landscape Fields are drawn
+- **Orientation:** the app is locked to portrait. Landscape Domains are drawn
   rotated by the renderer (`src/game/view.odin`); the player turns the
-  phone. On desktop the window resizes to each Field's orientation instead,
-  and `O` switches to "phone mode" (portrait window, rotated Fields) to
+  phone. On desktop the window resizes to each Domain's orientation instead,
+  and `O` switches to "phone mode" (portrait window, rotated Domains) to
   preview the phone.
 
 Every SDL callback is `proc "c"`, so `App` stores an Odin `runtime.Context`
@@ -73,15 +73,15 @@ No Rust: unlike Sinefield there is no network bridge.
 ```sh
 scripts/fetch_sdl_ios.sh                  # once, macOS: SDL3.xcframework into vendor/
 scripts/run_desktop.sh                    # debug build + run
-START_FIELD=1.2 scripts/run_desktop.sh    # start at a given Field
-scripts/run_desktop.sh release            # optimized, Fields embedded like the phone
+START_DOMAIN=1.2 scripts/run_desktop.sh   # start at a given Domain
+scripts/run_desktop.sh release            # optimized, Domains embedded like the phone
 ```
 
-Keys: click or Space taps. `R` restarts the Field, `N`/`P` next/previous
-Field, `O` phone mode, `Esc` quits.
+Keys: click or Space taps. `R` restarts the Domain, `N`/`P` next/previous
+Domain, `O` phone mode, `Esc` quits.
 
-Edit any file in `fields/` while the game runs: it reloads within half a
-second and restarts the Field. Debug builds show the Field id and attempt
+Edit any file in `domains/` while the game runs: it reloads within half a
+second and restarts the Domain. Debug builds show the Domain id and attempt
 count in the corner.
 
 `run_desktop.sh` finds SDL3 in this order: `vendor/SDL3.xcframework`
@@ -91,8 +91,8 @@ count in the corner.
 ## Tests and tools
 
 ```sh
-odin test tests/fields                       # no SDL needed
-odin run tools/tune -- fields/1.2.json5 0.5  # play a Field headless, tap at 0.5 s
+odin test tests/domains                      # no SDL needed
+odin run tools/tune -- domains/1.2.json5 0.5 # play a Domain headless, tap at 0.5 s
 odin run tools/shot -- 1.2 /tmp 393x852 0.5 0.2,1.0,2.0   # render frames to BMP
 ```
 
@@ -136,10 +136,10 @@ On Linux (Odin dev-2026-12, SDL 3.4.20 built from source), 2026-12-06:
 
 - `odin check src -vet -strict-style` passes for desktop, and for
   `-target:darwin_arm64` with `-subtarget:iphone` and `iphonesimulator`.
-- `odin test tests/fields` passes: 1.1 and 1.2 are solvable with one tap at
+- `odin test tests/domains` passes: 1.1 and 1.2 are solvable with one tap at
   any time, and not solvable by waiting.
 - `scripts/run_desktop.sh` builds and runs (offscreen driver), including
-  hot reload of a Field file.
+  hot reload of a Domain file.
 - Frames of 1.1, 1.2 and the turn between them were rendered with
   `tools/shot` and checked by eye.
 
