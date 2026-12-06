@@ -11,7 +11,7 @@
     { kind: "gate", role: "entry", charge: "pos", a: [0, 15.75], b: [0, 19.25] },
     { kind: "hole", at: [4.25, 15.75], strength: 200 },
     // the way out, top edge on the right: negative, so pass through it positive
-    { kind: "gate", charge: "neg", a: [5.75, 0], b: [9.25, 0] },
+    { kind: "gate", charge: "neg", a: [5.75, 0], b: [9.25, 0], next: "1.3" },
   ],
   solution: [0.5],
 }

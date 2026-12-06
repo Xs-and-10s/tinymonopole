@@ -1,0 +1,25 @@
+// Domain 1.3: "Railgun". You come out of 1.2's gate positive, top left. The
+// rail you're in fires orange things left, so it pins you against the gate
+// you came in by. One tap turns you blue: the rail now fires you right, the
+// whole length of its bed, and you leave it fast enough to skim past the
+// black hole into the gate.
+{
+  id: "1.3",
+  orientation: "landscape",
+  size: [20, 9.5],
+  start: { at: [0.55, 2.0], charge: "pos" },
+  bodies: [
+    // 1.2's exit gate, now behind you (top of the left edge)
+    { kind: "gate", role: "entry", charge: "neg", a: [0, 0.3], b: [0, 3.7] },
+    // the rail: fires negative from a to b (right), positive back (left)
+    { kind: "rail", charge: "neg", a: [0, 2.0], b: [12, 2.0], radius: 1.7 },
+    // its guide walls (neutral), flush with the gate's posts
+    { kind: "wall", a: [0.08, 0.3], b: [12, 0.3] },
+    { kind: "wall", a: [0.08, 3.7], b: [12, 3.7] },
+    // too slow out of the rail and this has you
+    { kind: "hole", at: [15, 5], strength: 200 },
+    // the way out: positive, so pass through it negative
+    { kind: "gate", charge: "pos", a: [20, 0.8], b: [20, 4.8] },
+  ],
+  solution: [0.5],
+}

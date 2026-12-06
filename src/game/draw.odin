@@ -310,6 +310,9 @@ draw_field :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f3
 		// A gravitational shadow: darker than the floor, fading out where
 		// the pull fades.
 		halo(r, v, b.at, b.at, b.radius, b.range * 0.75, Color{0, 0, 0, 0.75 * fade})
+	case .rail:
+		// The rail's bed: a faint strip, so its extent reads at a glance.
+		strip(r, v, b.a, b.b, b.radius, with_alpha(NEUTRAL, 0.045 * fade))
 	case .wall, .pole, .gate:
 		if b.charge == .neutral do return
 		a, e := ends(b)
@@ -322,6 +325,7 @@ draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 	case .hole:
 		// a tight lensing glow just outside the core
 		halo(r, v, b.at, b.at, b.radius * 1.1, b.radius * 1.75, with_alpha(HOLE_RIM, 0.22 * fade))
+	case .rail:
 	case .wall, .pole, .gate:
 		if b.charge == .neutral do return
 		a, e := ends(b)
@@ -331,7 +335,7 @@ draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 
 ends :: proc(b: world.Body) -> (a, e: Vec2) {
 	switch b.kind {
-	case .wall, .gate: return b.a, b.b
+	case .wall, .gate, .rail: return b.a, b.b
 	case .pole, .hole: return b.at, b.at
 	}
 	return
@@ -364,6 +368,63 @@ draw_body :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 		disc(r, v, b.b, b.radius, with_alpha(col, dim * fade))
 	case .hole:
 		draw_hole(s, r, v, b, fade)
+	case .rail:
+		draw_rail(s, r, v, b, fade)
+	}
+}
+
+// A rectangle around segment a-b, `half` each side, ending flush at a and b.
+strip :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, half: f32, col: Color) {
+	d := b - a
+	l := math.sqrt(d.x * d.x + d.y * d.y)
+	if l < 1e-5 do return
+	n := Vec2{-d.y, d.x} / l * half
+	pts := [4]Vec2{a + n, b + n, b - n, a - n}
+	fill(r, v, pts[:], col)
+}
+
+RAIL_SPACING :: 0.9  // world units between chevrons
+RAIL_FLOW    :: 2.4  // chevrons drift this fast (units/s) in the lane you're in
+RAIL_IDLE    :: 0.45 // and this fast in the other lane
+
+// A rail is two lanes of chevrons: orange ones pointing the way it fires
+// positive things, blue ones the way it fires negative things. They drift in
+// the direction they point. The lane in the orb's current colour is bright,
+// so the arrows you see are where the rail will send you, and a tap visibly
+// turns them round.
+draw_rail :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
+	d := b.b - b.a
+	l := math.sqrt(d.x * d.x + d.y * d.y)
+	if l < 1e-5 do return
+	dir := d / l
+	perp := Vec2{-dir.y, dir.x}
+	t := f32(s.time)
+	size := min(b.radius * 0.42, 0.42)
+	other: world.Charge = b.charge == .pos ? .neg : .pos
+	lanes := [2]world.Charge{b.charge, other}
+	for lane, i in lanes {
+		forward: f32 = lane == b.charge ? 1 : -1 // along a->b or back
+		offset := perp * (b.radius * 0.5 * (i == 0 ? -1 : 1))
+		mine := lane == s.sim.charge
+		alpha: f32 = mine ? 0.9 : 0.16
+		flow: f32 = mine ? RAIL_FLOW : RAIL_IDLE
+		shift := math.mod(t * flow, RAIL_SPACING)
+		count := int(l / RAIL_SPACING) + 2
+		for k in -1 ..< count {
+			// distance along the lane's own direction, then back to a->b
+			x := f32(k) * RAIL_SPACING + shift
+			along := forward > 0 ? x : l - x
+			// fade in and out at the rail's ends so the scroll has no pop
+			edge := min(along, l - along)
+			if edge < size do continue
+			k_edge := clamp((edge - size) / RAIL_SPACING, 0, 1)
+			col := with_alpha(charge_light(lane), alpha * k_edge * fade)
+			c := b.a + dir * along + offset
+			fwd := dir * forward
+			tip := c + fwd * size * 0.5
+			box(r, v, tip, c - fwd * size * 0.5 + perp * size, 0.045, col)
+			box(r, v, tip, c - fwd * size * 0.5 - perp * size, 0.045, col)
+		}
 	}
 }
 

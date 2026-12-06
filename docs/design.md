@@ -38,6 +38,7 @@ The colours carry the rules, so they must read instantly.
 | Negative     | deep blue to indigo `#4D52F2`, light core `#999EFF`         | repels negative, attracts positive    |
 | Neutral      | off-white `#EBE8DB`                                          | blocks, never pushes or pulls         |
 | Black hole   | black disc, pale violet rim, specks spiralling in            | pulls you in whatever your charge     |
+| Rail         | faint bed with two lanes of drifting chevrons, orange and blue | fires each colour the way its chevrons point |
 | Ground       | near-black slate floor with tiny twinkling stars             | nothing                               |
 
 - The orb is drawn in its current polarity's colour, with a tight bright
@@ -57,6 +58,12 @@ The colours carry the rules, so they must read instantly.
 - Black holes cast a dark "shadow" over their field, a tight lensing glow,
   and specks spiralling in. The specks show that the pull doesn't care
   about charge.
+- A rail shows its rule as two lanes of chevrons: orange ones pointing the
+  way it fires positive things, blue ones the way it fires negative things,
+  each drifting the way it points. The lane in your current colour is
+  bright and drifts fast; the other is dim and slow. So the bright arrows
+  always show where the rail will send *you*, and a tap visibly turns them
+  round.
 - Gates are thicker than walls, with round posts at both ends as wide as the
   gate itself, and exit gates pulse. The gate you came in by (the entry
   gate) is dimmed.
@@ -130,6 +137,14 @@ smoothly between 60% and 100% of its range (default 9) so it, too, has an
 edge. Default mass 140; Domain 1.2 uses 200. The core radius (0.65) is the
 point of no return.
 
+**Rails.** Inside a rail's bed (between its ends, within `radius` of its
+centre line) the orb gets a constant acceleration along the rail: toward
+`b` if it has the rail's charge, toward `a` if not. Default 22. It is
+constant rather than fading, so every unit of rail adds speed; a 12-unit
+rail takes you from rest to the speed cap. Outside the bed it does nothing,
+and the bed itself is not solid: rails are lined with ordinary neutral
+walls.
+
 **Clamps and feel.**
 
 - Drag: 25% of velocity per second, so motion settles and stays readable.
@@ -187,16 +202,28 @@ matter, and the Domain stays winnable however long you wait before tapping
 (the tests check a tap after 60 s, and that an idle orb doesn't move in
 120 s).
 
+**1.3 "Railgun" (landscape).** *New: rail.* You arrive top left through
+1.2's negative gate, positive, inside a rail that runs two thirds of the way
+across the top. The rail fires negative things right and positive things
+left, so while you're orange it pins you against the gate you came in by:
+the bright orange chevrons all point at you. One tap: you turn blue, the
+blue chevrons light up pointing right, the gate kicks you off and the rail
+accelerates you the whole length of its bed. You leave it at the speed cap,
+fly across open space, curve slightly down past a black hole below your line
+and hit the positive gate on the right edge. Teaches: rails, and that a
+rail's direction is yours to choose. One tap; timing doesn't matter. A
+second tap is punished: flip back to orange in flight and the rail brakes
+you, the exit gate pushes you away, and the hole takes you. That sets up
+1.4, where the second tap is the point.
+
+Possible later variant (Mark's idea, not built): charged rail *walls* that
+pull an orb of the right charge forward faster and faster, instead of a
+charge-gradient bed. They could combine with this rail; to be playtested
+against this version first.
+
 ### Sketches (not built)
 
 New body kinds these need are marked *new*.
-
-**1.3 "Railgun" (landscape).** *New: rail*, a corridor with a charge
-gradient along it (drawn as chevrons): it fires positive things one way and
-negative things the other. You rest inside a rail that pins you against its
-closed end; one tap reverses it and fires you the length of the screen into
-the gate. Teaches: rails, and that a rail's direction is yours to choose.
-One tap.
 
 **1.4 "Changeover" (portrait).** A rail fires you up toward a gate of the
 *same* charge the rail needs you to be. Flip after leaving the rail, not

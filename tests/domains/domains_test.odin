@@ -94,3 +94,15 @@ idle_orb_stays_put :: proc(t: ^testing.T) {
 		testing.expectf(t, drift.x * drift.x + drift.y * drift.y < 0.01 * 0.01, "%s: idle orb drifted from %v to %v", f.id, settled, out.pos)
 	}
 }
+
+// A rail fires its own charge from a to b and the opposite charge back, only
+// inside its bed, at the same strength along its whole length.
+@(test)
+rail_fires_both_ways :: proc(t: ^testing.T) {
+	r := world.Body{kind = .rail, charge = .neg, a = {0, 0}, b = {10, 0}, radius = 1, strength = 20}
+	testing.expect_value(t, world.rail_push(r, {1, 0.5}, .neg), world.Vec2{20, 0})
+	testing.expect_value(t, world.rail_push(r, {9, -0.5}, .neg), world.Vec2{20, 0})
+	testing.expect_value(t, world.rail_push(r, {5, 0}, .pos), world.Vec2{-20, 0})
+	testing.expect_value(t, world.rail_push(r, {5, 1.5}, .neg), world.Vec2{})  // beside it
+	testing.expect_value(t, world.rail_push(r, {10.5, 0}, .neg), world.Vec2{}) // past its end
+}
