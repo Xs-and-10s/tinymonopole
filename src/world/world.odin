@@ -76,7 +76,7 @@ Domain :: struct {
 ORB_RADIUS :: 0.35
 
 // Defaults per kind, used where a Domain file leaves the value out.
-DEFAULT_RADIUS   := [Kind]f32{.wall = 0.18, .pole = 0.5, .gate = 0.2, .hole = 0.65}
+DEFAULT_RADIUS   := [Kind]f32{.wall = 0.08, .pole = 0.5, .gate = 0.2, .hole = 0.65}
 DEFAULT_STRENGTH := [Kind]f32{.wall = 30, .pole = 40, .gate = 40, .hole = 140}
 DEFAULT_RANGE    := [Kind]f32{.wall = 3, .pole = 5, .gate = 6, .hole = 9}
 
@@ -84,9 +84,11 @@ DRAG           :: 0.25 // velocity lost per second, as a fraction (air feel)
 MAX_SPEED      :: 22.0 // units per second; keeps collisions honest and motion readable
 HOLE_SOFTENING :: 0.8  // keeps black-hole pull finite near the core
 FRICTION       :: 0.9  // contact friction; holds you on a wall that attracts you
-BOUNCE_NEUTRAL :: 0.55 // restitution off neutral things
-BOUNCE_CHARGED :: 0.25 // restitution off charged things
-BOUNCE_MIN     :: 1.5  // slower impacts than this don't bounce (no jitter at rest)
+BOUNCE_NEUTRAL :: 0.8  // restitution off neutral things: hard, a crisp pop
+BOUNCE_CHARGED :: 0.3  // restitution off charged things
+BOUNCE_MIN     :: 0.6  // slower impacts than this don't bounce (no jitter at rest)
+CONTACT_SKIN   :: 0.01 // within this of a surface counts as resting on it
+RELEASE_KICK   :: 6.0  // units/s: flipping against something that now repels pops you off it
 EXIT_SLOP      :: 0.06 // how close to an exit gate counts as through it
 
 STEP :: f32(1.0 / 120.0) // the game always steps at this rate
@@ -149,6 +151,10 @@ Sim :: struct {
 	time:    f32,
 	gate:    int,  // body index for the last Event
 	touching: bool, // in contact with something last step
+	// The hardest impact of the last step (normal speed into the surface,
+	// before the bounce) and where it happened, for the "pop" effect.
+	impact:    f32,
+	impact_at: Vec2,
 }
 
 sim_start :: proc(s: ^Sim, f: ^Domain) {
@@ -160,8 +166,20 @@ sim_start :: proc(s: ^Sim, f: ^Domain) {
 	}
 }
 
+// Flips the orb's charge. Anything charged the orb is resting on that now
+// repels it gives it a kick straight off its surface, so a launch from rest
+// starts at speed instead of easing out of the contact: let go of a bubble
+// under water and it doesn't creep up, it shoots.
 flip :: proc(s: ^Sim) {
 	s.charge = s.charge == .pos ? .neg : .pos
+	q := sign(s.charge)
+	for b in s.domain.bodies {
+		if !solid(b) || b.charge == .neutral || q * sign(b.charge) <= 0 do continue
+		dist, n := surface(b, s.pos)
+		if dist - ORB_RADIUS > CONTACT_SKIN do continue
+		vn := linalg.dot(s.vel, n)
+		if vn < RELEASE_KICK do s.vel += n * (RELEASE_KICK - max(vn, 0))
+	}
 }
 
 sign :: proc(c: Charge) -> f32 {
@@ -244,27 +262,46 @@ edge_contact :: proc(f: ^Domain, p: Vec2, edge: int) -> (dist: f32, n: Vec2) {
 	return f.size.y - p.y, {0, -1}
 }
 
-// Contact response: push out, bounce (or not), and friction that scales with
-// how hard the orb is being pressed in. That friction is what holds you on a
-// gate that attracts you, even with a black hole tugging sideways.
+// Contact response, in two halves.
+//
+// `contact_velocity` runs before the orb moves, for every surface it is
+// already resting on: it removes velocity into the surface and applies
+// friction that scales with how hard forces press the orb in. Doing this
+// before the move is what makes friction static: an orb held on a gate stays
+// exactly where it is, however long you wait. (Applying it after the move,
+// as before, let a sideways pull creep the orb along a millimetre a step.)
+//
+// `resolve` runs after the move: it pushes the orb out of anything it has
+// sunk into and bounces it off new impacts.
 @(private)
-resolve :: proc(s: ^Sim, dist: f32, n: Vec2, bounce: f32, acc: Vec2) -> bool {
+contact_velocity :: proc(s: ^Sim, dist: f32, n: Vec2, acc: Vec2) -> bool {
+	if dist - ORB_RADIUS > CONTACT_SKIN do return false
+	press := -linalg.dot(acc, n) // > 0 when forces push into the surface
+	if press <= 0 do return false
+	vn := linalg.dot(s.vel, n)
+	if vn < 0 && vn > -BOUNCE_MIN do s.vel -= n * vn
+	vt := s.vel - n * linalg.dot(s.vel, n)
+	speed := linalg.length(vt)
+	if speed > 1e-6 {
+		drop := min(FRICTION * press * STEP, speed)
+		s.vel -= vt / speed * drop
+	}
+	return true
+}
+
+@(private)
+resolve :: proc(s: ^Sim, dist: f32, n: Vec2, bounce: f32) -> bool {
 	pen := ORB_RADIUS - dist
 	if pen <= 0 do return false
 	s.pos += n * pen
 	vn := linalg.dot(s.vel, n)
 	if vn < 0 {
+		if -vn > s.impact {
+			s.impact = -vn
+			s.impact_at = s.pos - n * ORB_RADIUS
+		}
 		e := vn < -BOUNCE_MIN ? bounce : 0
 		s.vel -= n * vn * (1 + e)
-	}
-	press := -linalg.dot(acc, n) // > 0 when forces push into the surface
-	if press > 0 {
-		vt := s.vel - n * linalg.dot(s.vel, n)
-		speed := linalg.length(vt)
-		if speed > 1e-6 {
-			drop := min(FRICTION * press * STEP, speed)
-			s.vel -= vt / speed * drop
-		}
 	}
 	return true
 }
@@ -276,20 +313,32 @@ step :: proc(s: ^Sim) -> Event {
 	s.vel += acc * STEP
 	s.vel *= 1 - DRAG * STEP
 	if sp := linalg.length(s.vel); sp > MAX_SPEED do s.vel *= MAX_SPEED / sp
+
+	s.touching = false
+	for b in f.bodies {
+		if !solid(b) do continue
+		dist, n := surface(b, s.pos)
+		if contact_velocity(s, dist, n, acc) do s.touching = true
+	}
+	for e in 0 ..< 4 {
+		dist, n := edge_contact(f, s.pos, e)
+		if contact_velocity(s, dist, n, acc) do s.touching = true
+	}
+
 	s.pos += s.vel * STEP
 	s.time += STEP
 
-	s.touching = false
+	s.impact = 0
 	for _ in 0 ..< 2 { // two passes settle corners
 		for b in f.bodies {
 			if !solid(b) do continue
 			dist, n := surface(b, s.pos)
 			bounce: f32 = b.charge == .neutral ? BOUNCE_NEUTRAL : BOUNCE_CHARGED
-			if resolve(s, dist, n, bounce, acc) do s.touching = true
+			if resolve(s, dist, n, bounce) do s.touching = true
 		}
 		for e in 0 ..< 4 {
 			dist, n := edge_contact(f, s.pos, e)
-			if resolve(s, dist, n, BOUNCE_NEUTRAL, acc) do s.touching = true
+			if resolve(s, dist, n, BOUNCE_NEUTRAL) do s.touching = true
 		}
 	}
 

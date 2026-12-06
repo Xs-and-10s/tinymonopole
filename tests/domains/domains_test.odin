@@ -59,8 +59,8 @@ one_tap_domains_forgive_timing :: proc(t: ^testing.T) {
 	domains := load_all(t)
 	for &f in domains {
 		if len(f.solution) != 1 do continue
-		for tap in ([]f32{0.1, 0.5, 1.5, 4}) {
-			out := world.play(&f, {tap}, 15)
+		for tap in ([]f32{0.1, 0.5, 1.5, 4, 60}) {
+			out := world.play(&f, {tap}, tap + 12)
 			testing.expectf(t, out.event == .Exit, "%s: tap at %.1fs ended with %v", f.id, tap, out.event)
 		}
 	}
@@ -77,5 +77,20 @@ exits_lead_somewhere :: proc(t: ^testing.T) {
 				testing.expect(t, b.next in ids, fmt.tprintf("%s: exit leads to missing Domain %q", f.id, b.next))
 			}
 		}
+	}
+}
+
+// Putting the phone down must not lose the Domain: an orb resting where the
+// Domain starts it stays there, however long you wait.
+@(test)
+idle_orb_stays_put :: proc(t: ^testing.T) {
+	domains := load_all(t)
+	for &f in domains {
+		trace := make([dynamic]world.Vec2, context.temp_allocator)
+		out := world.play(&f, {}, 120, &trace)
+		testing.expectf(t, out.event == .None, "%s: idle orb ended with %v at %.1fs", f.id, out.event, out.time)
+		settled := trace[240] // 2 s in
+		drift := out.pos - settled
+		testing.expectf(t, drift.x * drift.x + drift.y * drift.y < 0.01 * 0.01, "%s: idle orb drifted from %v to %v", f.id, settled, out.pos)
 	}
 }

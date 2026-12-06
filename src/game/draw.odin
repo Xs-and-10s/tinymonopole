@@ -10,8 +10,9 @@ Rendering. Colours carry the rules, so they live here as named constants:
 Every shape is built from one primitive, a capsule outline (a disc is a
 capsule with both ends at one point), transformed vertex by vertex through
 the view. That keeps everything correct under any rotation, which the
-landscape-in-portrait view needs. Soft glows and force auras are triangle
-strips whose alpha fades to zero.
+landscape-in-portrait view needs. Walls are the exception: they are
+square-ended boxes, so they read as hard and rigid. Auras and field washes are
+triangle strips whose alpha fades to zero.
 */
 package game
 
@@ -33,7 +34,16 @@ GROUND       :: Color{0.020, 0.024, 0.034, 1} // outside the Domain
 DOMAIN_FLOOR :: Color{0.050, 0.058, 0.078, 1}
 HOLE_RIM     :: Color{0.78, 0.74, 0.95, 1}
 
-AURA_ALPHA :: 0.13 // force auras at the body's surface
+// Every glowing thing (the orb, charged bodies) has an aura: a tight, bright
+// glow hugging its surface. A charged body's field is shown separately as a
+// faint wash that fades to nothing exactly at its range.
+AURA_WIDTH  :: 0.32 // world units beyond the surface
+AURA_ALPHA  :: 0.55 // at the surface
+FIELD_ALPHA :: 0.06 // field wash at the body's surface
+
+// Impacts with solid things: a quick flash and ring at the contact point.
+POP_TIME :: 0.28
+POP_MIN  :: 1.2 // units/s into the surface; softer touches don't pop
 
 charge_color :: proc(c: world.Charge) -> Color {
 	switch c {
@@ -131,6 +141,18 @@ disc :: proc(r: ^sdl.Renderer, v: View, p: Vec2, radius: f32, col: Color) {
 	capsule(r, v, p, p, radius, col)
 }
 
+// A square-ended box around segment a-b, `half` thick on each side and
+// reaching `half` past each end (so it covers the physics capsule).
+box :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, half: f32, col: Color) {
+	d := b - a
+	l := math.sqrt(d.x * d.x + d.y * d.y)
+	dir := l > 1e-5 ? d / l : Vec2{1, 0}
+	n := Vec2{-dir.y, dir.x} * half
+	t := dir * half
+	pts := [4]Vec2{a - t + n, b + t + n, b + t - n, a - t - n}
+	fill(r, v, pts[:], col)
+}
+
 // A soft halo from radius r0 (colour col) out to r1 (transparent).
 halo :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, r0, r1: f32, col: Color) {
 	inner := capsule_outline(a, b, r0)
@@ -144,15 +166,28 @@ ring :: proc(r: ^sdl.Renderer, v: View, p: Vec2, r0, r1: f32, col: Color) {
 	band(r, v, inner[:], outer[:], col, col)
 }
 
-// A force aura: strongest at the surface, gone at `range`, shaped roughly
+// A field wash: strongest at the surface, gone at `range`, shaped roughly
 // like the (1 - x)^2 falloff in world.accel.
-aura :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, radius, range: f32, col: Color, strength: f32) {
+field :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, radius, range: f32, col: Color, strength: f32) {
 	mid := radius + range * 0.35
 	in_ := capsule_outline(a, b, radius)
 	mi := capsule_outline(a, b, mid)
 	out := capsule_outline(a, b, radius + range)
-	c0 := with_alpha(col, AURA_ALPHA * strength)
-	c1 := with_alpha(col, AURA_ALPHA * strength * 0.42)
+	c0 := with_alpha(col, FIELD_ALPHA * strength)
+	c1 := with_alpha(col, FIELD_ALPHA * strength * 0.42)
+	band(r, v, in_[:], mi[:], c0, c1)
+	band(r, v, mi[:], out[:], c1, with_alpha(col, 0))
+}
+
+// An aura: a tight, bright glow just outside the surface. It falls off fast
+// (a short bright band, then a short fade) so it reads as light, not haze.
+aura :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, radius: f32, col: Color, strength: f32) {
+	k := clamp(strength, 0, 1.5)
+	in_ := capsule_outline(a, b, radius)
+	mi := capsule_outline(a, b, radius + AURA_WIDTH * 0.3)
+	out := capsule_outline(a, b, radius + AURA_WIDTH)
+	c0 := with_alpha(col, min(AURA_ALPHA * k, 1))
+	c1 := with_alpha(col, min(AURA_ALPHA * k * 0.4, 1))
 	band(r, v, in_[:], mi[:], c0, c1)
 	band(r, v, mi[:], out[:], c1, with_alpha(col, 0))
 }
@@ -238,8 +273,10 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	draw_stars(s, r)
 	draw_edges(r, v, f, fade)
 
+	for b in f.bodies do draw_field(s, r, v, b, fade)
 	for b in f.bodies do draw_aura(s, r, v, b, fade)
 	for b in f.bodies do draw_body(s, r, v, b, fade)
+	draw_pops(s, r, v)
 	draw_trail(s, r, v, fade)
 	draw_orb(s, r, v)
 
@@ -249,32 +286,46 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	sdl.RenderPresent(r)
 }
 
-// The Domain's edges are neutral walls: draw them as a faint off-white frame.
+// The Domain's edges are neutral walls: a thin, square-cornered frame.
 draw_edges :: proc(r: ^sdl.Renderer, v: View, f: ^world.Domain, fade: f32) {
-	col := with_alpha(NEUTRAL, 0.22 * fade)
-	t: f32 = 0.05
-	capsule(r, v, {0, 0}, {f.size.x, 0}, t, col)
-	capsule(r, v, {0, f.size.y}, {f.size.x, f.size.y}, t, col)
-	capsule(r, v, {0, 0}, {0, f.size.y}, t, col)
-	capsule(r, v, {f.size.x, 0}, {f.size.x, f.size.y}, t, col)
+	col := with_alpha(NEUTRAL, 0.35 * fade)
+	t: f32 = 0.04
+	box(r, v, {0, 0}, {f.size.x, 0}, t, col)
+	box(r, v, {0, f.size.y}, {f.size.x, f.size.y}, t, col)
+	box(r, v, {0, 0}, {0, f.size.y}, t, col)
+	box(r, v, {f.size.x, 0}, {f.size.x, f.size.y}, t, col)
 }
 
-draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
+// How brightly a body glows: exit gates pulse, the entry gate is dimmed.
+glow_strength :: proc(s: ^State, b: world.Body) -> f32 {
 	t := f32(s.time)
+	if b.kind == .gate && b.role == .exit do return 1.1 + 0.3 * math.sin(t * 3.2)
+	if b.kind == .gate && b.role == .entry do return 0.6
+	return 1
+}
+
+draw_field :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
 	switch b.kind {
 	case .hole:
 		// A gravitational shadow: darker than the floor, fading out where
 		// the pull fades.
 		halo(r, v, b.at, b.at, b.radius, b.range * 0.75, Color{0, 0, 0, 0.75 * fade})
-		// and a faint lensing glow just outside the core
-		halo(r, v, b.at, b.at, b.radius * 1.15, b.radius * 2.6, with_alpha(HOLE_RIM, 0.10 * fade))
 	case .wall, .pole, .gate:
 		if b.charge == .neutral do return
 		a, e := ends(b)
-		k: f32 = 1
-		if b.kind == .gate && b.role == .exit do k = 1.1 + 0.35 * math.sin(t * 3.2)
-		if b.kind == .gate && b.role == .entry do k = 0.7
-		aura(r, v, a, e, b.radius, b.range, charge_color(b.charge), k * fade)
+		field(r, v, a, e, b.radius, b.range, charge_color(b.charge), glow_strength(s, b) * fade)
+	}
+}
+
+draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
+	switch b.kind {
+	case .hole:
+		// a tight lensing glow just outside the core
+		halo(r, v, b.at, b.at, b.radius * 1.1, b.radius * 1.75, with_alpha(HOLE_RIM, 0.22 * fade))
+	case .wall, .pole, .gate:
+		if b.charge == .neutral do return
+		a, e := ends(b)
+		aura(r, v, a, e, b.radius, charge_light(b.charge), glow_strength(s, b) * fade)
 	}
 }
 
@@ -291,24 +342,40 @@ draw_body :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 	col := charge_color(b.charge)
 	switch b.kind {
 	case .wall:
-		capsule(r, v, b.a, b.b, b.radius, with_alpha(col, fade))
+		// Square ends and a thin profile: something hard you bounce off.
+		box(r, v, b.a, b.b, b.radius, with_alpha(col, fade))
 		if b.charge != .neutral {
-			capsule(r, v, b.a, b.b, b.radius * 0.4, with_alpha(charge_light(b.charge), 0.8 * fade))
+			box(r, v, b.a, b.b, b.radius * 0.35, with_alpha(charge_light(b.charge), 0.8 * fade))
 		}
 	case .pole:
 		disc(r, v, b.at, b.radius, with_alpha(col, fade))
 		disc(r, v, b.at, b.radius * 0.55, with_alpha(charge_light(b.charge), 0.7 * fade))
 	case .gate:
-		// Thicker than a wall, with posts at the ends and a bright core.
+		// Thicker than a wall, with a bright core between round posts as
+		// wide as the gate itself.
 		dim: f32 = b.role == .entry ? 0.6 : 1
-		pulse: f32 = b.role == .exit ? 0.75 + 0.25 * math.sin(t * 3.2) : 0.6
+		pulse: f32 = b.role == .exit ? 0.8 + 0.2 * math.sin(t * 3.2) : 0.6
 		capsule(r, v, b.a, b.b, b.radius, with_alpha(col, dim * fade))
-		capsule(r, v, b.a, b.b, b.radius * 0.45, with_alpha(charge_light(b.charge), pulse * dim * fade))
-		disc(r, v, b.a, b.radius * 1.9, with_alpha(col, dim * fade))
-		disc(r, v, b.b, b.radius * 1.9, with_alpha(col, dim * fade))
+		d := b.b - b.a
+		l := math.sqrt(d.x * d.x + d.y * d.y)
+		inset := l > 1e-5 ? d / l * (b.radius * 1.6) : Vec2{}
+		capsule(r, v, b.a + inset, b.b - inset, b.radius * 0.4, with_alpha(charge_light(b.charge), pulse * dim * fade))
+		disc(r, v, b.a, b.radius, with_alpha(col, dim * fade))
+		disc(r, v, b.b, b.radius, with_alpha(col, dim * fade))
 	case .hole:
 		draw_hole(s, r, v, b, fade)
 	}
+}
+
+// The pop where the orb hit something solid: a white flash and a fast ring.
+draw_pops :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
+	since := f32(s.time - s.pop_time)
+	if since >= POP_TIME || s.pop_time <= 0 do return
+	k := since / POP_TIME
+	a := s.pop_strength * (1 - k)
+	disc(r, v, s.pop_at, 0.1 + 0.12 * s.pop_strength * (1 - k), with_alpha(NEUTRAL, 0.9 * a))
+	r0 := 0.15 + 0.75 * ease_out(k) * (0.5 + 0.5 * s.pop_strength)
+	ring(r, v, s.pop_at, r0, r0 + 0.08, with_alpha(NEUTRAL, 0.85 * a))
 }
 
 HOLE_SPECKS :: 22
@@ -382,7 +449,14 @@ draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 		ring(r, v, pos, world.ORB_RADIUS * (1 + 2.5 * k), world.ORB_RADIUS * (1.12 + 2.5 * k), with_alpha(charge_light(charge), 0.8 * (1 - k)))
 	}
 
-	halo(r, v, pos, pos, rad, rad * 3.2, with_alpha(col, 0.35 * alpha))
+	// Impact squash: a brief swell on a hard hit.
+	since_pop := f32(s.time - s.pop_time)
+	if since_pop < POP_TIME * 0.6 && s.phase == .Playing {
+		k := since_pop / (POP_TIME * 0.6)
+		rad *= 1 + 0.18 * s.pop_strength * (1 - k) * (1 - k)
+	}
+
+	aura(r, v, pos, pos, rad, charge_light(charge), 1.1 * alpha)
 	disc(r, v, pos, rad, with_alpha(col, alpha))
 	disc(r, v, pos, rad * 0.55, with_alpha(charge_light(charge), 0.9 * alpha))
 }
