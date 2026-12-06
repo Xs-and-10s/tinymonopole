@@ -1,5 +1,5 @@
-// Plays a Field file headless and prints what happened, for tuning.
-//   odin run tools/tune -- fields/1.2.json5 [tap times...]
+// Plays a Domain file headless and prints what happened, for tuning.
+//   odin run tools/tune -- domains/1.2.json5 [tap times...]
 package tune
 
 import "core:fmt"
@@ -10,7 +10,7 @@ import "../../src/world"
 
 main :: proc() {
 	if len(os.args) < 2 {
-		fmt.eprintln("usage: tune <field.json5> [tap seconds...]")
+		fmt.eprintln("usage: tune <domain.json5> [tap seconds...]")
 		os.exit(2)
 	}
 	data, rerr := os.read_entire_file(os.args[1], context.allocator)
@@ -18,7 +18,7 @@ main :: proc() {
 		fmt.eprintln("read failed:", rerr)
 		os.exit(1)
 	}
-	f, err := world.parse_field(data)
+	f, err := world.parse_domain(data)
 	if err != "" {
 		fmt.eprintln(err)
 		os.exit(1)

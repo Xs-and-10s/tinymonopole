@@ -1,12 +1,12 @@
 /*
-The simulation: Fields as data, and the force model that moves the orb.
+The simulation: Domains as data, and the force model that moves the orb.
 
 This package knows nothing about SDL, windows, or drawing, so the headless
-tests (tests/fields) and tools can run it without a display. The `game`
+tests (tests/domains) and tools can run it without a display. The `game`
 package owns time, input and rendering and calls `step` at a fixed rate.
 
 Coordinates are world units with y pointing down, the same way round as the
-screen. A Field's short side is about 10 units. See docs/design.md for the
+screen. A Domain's short side is about 10 units. See docs/design.md for the
 force model in prose and docs/levels.md for the file format.
 */
 package world
@@ -18,7 +18,7 @@ import "core:math/linalg"
 
 Vec2 :: [2]f32
 
-// Names are lower case because they are what Field files say.
+// Names are lower case because they are what Domain files say.
 Charge :: enum u8 {
 	neutral,
 	pos,
@@ -28,7 +28,7 @@ Charge :: enum u8 {
 Kind :: enum u8 {
 	wall, // a segment with thickness; neutral or charged
 	pole, // a charged (or neutral) disc
-	gate, // a charged segment; exit gates end the Field
+	gate, // a charged segment; exit gates end the Domain
 	hole, // a black hole: pulls whatever your charge; touching the core ends the attempt
 }
 
@@ -51,7 +51,7 @@ Body :: struct {
 	radius:   f32,    // disc radius, or half the thickness of a segment; 0 = default
 	strength: f32,    // peak acceleration (charges) or mass (holes); 0 = default
 	range:    f32,    // reach of the force, from the body's surface; 0 = default
-	next:     string, // exit gates: the Field it leads to ("" = end of the Level)
+	next:     string, // exit gates: the Domain it leads to ("" = end of the Level)
 }
 
 Start :: struct {
@@ -59,14 +59,14 @@ Start :: struct {
 	charge: Charge, // pos or neg; the orb is never neutral
 }
 
-Field :: struct {
+Domain :: struct {
 	id:          string,
 	orientation: Orientation,
 	size:        Vec2,
 	start:       Start,
 	bodies:      []Body,
-	// Tap times in seconds from the start of the Field that solve it. Not
-	// used by the game; tests/fields plays them to prove the Field works.
+	// Tap times in seconds from the start of the Domain that solve it. Not
+	// used by the game; tests/domains plays them to prove the Domain works.
 	solution:    []f32,
 }
 
@@ -75,7 +75,7 @@ Field :: struct {
 
 ORB_RADIUS :: 0.35
 
-// Defaults per kind, used where a Field file leaves the value out.
+// Defaults per kind, used where a Domain file leaves the value out.
 DEFAULT_RADIUS   := [Kind]f32{.wall = 0.18, .pole = 0.5, .gate = 0.2, .hole = 0.65}
 DEFAULT_STRENGTH := [Kind]f32{.wall = 30, .pole = 40, .gate = 40, .hole = 140}
 DEFAULT_RANGE    := [Kind]f32{.wall = 3, .pole = 5, .gate = 6, .hole = 9}
@@ -94,10 +94,10 @@ STEP :: f32(1.0 / 120.0) // the game always steps at this rate
 // ---------------------------------------------------------------------------
 // Loading.
 
-// Parses a Field file (JSON5) and fills in defaults. Strings and slices are
+// Parses a Domain file (JSON5) and fills in defaults. Strings and slices are
 // allocated with `allocator`; free them by freeing the allocator (the game
 // uses an arena per load).
-parse_field :: proc(data: []byte, allocator := context.allocator) -> (f: Field, err: string) {
+parse_domain :: proc(data: []byte, allocator := context.allocator) -> (f: Domain, err: string) {
 	if uerr := json.unmarshal(data, &f, .JSON5, allocator); uerr != nil {
 		return {}, fmt.tprintf("%v", uerr)
 	}
@@ -106,7 +106,7 @@ parse_field :: proc(data: []byte, allocator := context.allocator) -> (f: Field, 
 	return f, ""
 }
 
-apply_defaults :: proc(f: ^Field) {
+apply_defaults :: proc(f: ^Domain) {
 	for &b in f.bodies {
 		if b.radius == 0 do b.radius = DEFAULT_RADIUS[b.kind]
 		if b.strength == 0 do b.strength = DEFAULT_STRENGTH[b.kind]
@@ -114,7 +114,7 @@ apply_defaults :: proc(f: ^Field) {
 	}
 }
 
-validate :: proc(f: ^Field) -> string {
+validate :: proc(f: ^Domain) -> string {
 	if f.id == "" do return "missing id"
 	if f.size.x <= 0 || f.size.y <= 0 do return "size must be positive"
 	if (f.orientation == .landscape) != (f.size.x >= f.size.y) {
@@ -142,7 +142,7 @@ Event :: enum {
 }
 
 Sim :: struct {
-	field:   ^Field,
+	domain:  ^Domain,
 	pos:     Vec2,
 	vel:     Vec2,
 	charge:  Charge,
@@ -151,9 +151,9 @@ Sim :: struct {
 	touching: bool, // in contact with something last step
 }
 
-sim_start :: proc(s: ^Sim, f: ^Field) {
+sim_start :: proc(s: ^Sim, f: ^Domain) {
 	s^ = {
-		field  = f,
+		domain = f,
 		pos    = f.start.at,
 		charge = f.start.charge,
 		gate   = -1,
@@ -204,7 +204,7 @@ solid :: proc(b: Body) -> bool {
 // that reaches zero at `range` (measured from the orb's edge). Black holes
 // pull toward their centre with softened inverse-square gravity, faded out
 // toward their range so every force has a visible edge.
-accel :: proc(f: ^Field, p: Vec2, c: Charge) -> Vec2 {
+accel :: proc(f: ^Domain, p: Vec2, c: Charge) -> Vec2 {
 	a: Vec2
 	q := sign(c)
 	for b in f.bodies {
@@ -232,10 +232,10 @@ smoothstep :: proc(e0, e1, x: f32) -> f32 {
 	return t * t * (3 - 2 * t)
 }
 
-// The Field's edges are solid neutral walls. Returns penetration and normal
+// The Domain's edges are solid neutral walls. Returns penetration and normal
 // for the edge the orb is most inside, if any.
 @(private)
-edge_contact :: proc(f: ^Field, p: Vec2, edge: int) -> (dist: f32, n: Vec2) {
+edge_contact :: proc(f: ^Domain, p: Vec2, edge: int) -> (dist: f32, n: Vec2) {
 	switch edge {
 	case 0: return p.x, {1, 0}
 	case 1: return f.size.x - p.x, {-1, 0}
@@ -271,7 +271,7 @@ resolve :: proc(s: ^Sim, dist: f32, n: Vec2, bounce: f32, acc: Vec2) -> bool {
 
 // Advances one fixed STEP.
 step :: proc(s: ^Sim) -> Event {
-	f := s.field
+	f := s.domain
 	acc := accel(f, s.pos, s.charge)
 	s.vel += acc * STEP
 	s.vel *= 1 - DRAG * STEP
@@ -313,7 +313,7 @@ step :: proc(s: ^Sim) -> Event {
 	return .None
 }
 
-// Plays a Field headless with taps at the given times. Used by the tests and
+// Plays a Domain headless with taps at the given times. Used by the tests and
 // by tools; the game itself steps in real time.
 Outcome :: struct {
 	event: Event,
@@ -322,7 +322,7 @@ Outcome :: struct {
 	pos:   Vec2,
 }
 
-play :: proc(f: ^Field, taps: []f32, max_seconds: f32 = 12, trace: ^[dynamic]Vec2 = nil) -> Outcome {
+play :: proc(f: ^Domain, taps: []f32, max_seconds: f32 = 12, trace: ^[dynamic]Vec2 = nil) -> Outcome {
 	s: Sim
 	sim_start(&s, f)
 	next_tap := 0

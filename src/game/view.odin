@@ -1,21 +1,21 @@
 /*
-Fitting a Field to the screen.
+Fitting a Domain to the screen.
 
-Each Field says whether it is landscape or portrait. The phone app is locked
-to portrait (ios/project.yml), and a landscape Field is drawn rotated a
+Each Domain says whether it is landscape or portrait. The phone app is locked
+to portrait (ios/project.yml), and a landscape Domain is drawn rotated a
 quarter turn inside it: the player turns the phone. Doing the rotation
 ourselves, instead of asking iOS to rotate the interface, means:
 
   - it is instant and identical on iOS, Android and desktop (no OS rotation
     APIs, no window size changes mid-game);
-  - the turn between Fields of different orientation is our own animation;
+  - the turn between Domains of different orientation is our own animation;
   - input needs no mapping at all, because the only input is "a tap anywhere".
 
-The rule is general: rotate when the Field's long side doesn't match the
-screen's. A desktop window that follows the Field (the default) never
+The rule is general: rotate when the Domain's long side doesn't match the
+screen's. A desktop window that follows the Domain (the default) never
 rotates; phone mode (O key) keeps the window portrait to preview the phone.
 
-Landscape Fields are rotated so the phone is turned counterclockwise (top
+Landscape Domains are rotated so the phone is turned counterclockwise (top
 of the phone to the left). ROTATE_CLOCKWISE flips that.
 */
 package game
@@ -25,16 +25,16 @@ import "core:math"
 import "../world"
 
 ROTATE_CLOCKWISE :: false
-FIT_MARGIN       :: 0.95 // fraction of the safe area the Field may fill
+FIT_MARGIN       :: 0.95 // fraction of the safe area the Domain may fill
 
 View :: struct {
 	angle:  f32,  // radians, applied after scaling
 	scale:  f32,  // pixels per world unit
-	center: Vec2, // screen pixel the Field's centre maps to
-	half:   Vec2, // half the Field's size, world units
+	center: Vec2, // screen pixel the Domain's centre maps to
+	half:   Vec2, // half the Domain's size, world units
 }
 
-target_view :: proc(s: ^State, f: ^world.Field) -> View {
+target_view :: proc(s: ^State, f: ^world.Domain) -> View {
 	sx, sy, sw, sh := s.safe[0], s.safe[1], s.safe[2], s.safe[3]
 	if sw <= 0 || sh <= 0 do return {}
 	rotate := (sh > sw) != (f.orientation == .portrait)
@@ -63,7 +63,7 @@ lerp_view :: proc(a, b: View, t: f32) -> View {
 	}
 }
 
-// The largest scale at which a Field turned by `angle` fits the safe area.
+// The largest scale at which a Domain turned by `angle` fits the safe area.
 fit_scale :: proc(s: ^State, size: Vec2, angle: f32) -> f32 {
 	c, sn := abs(math.cos(angle)), abs(math.sin(angle))
 	bw := size.x * c + size.y * sn
@@ -71,8 +71,8 @@ fit_scale :: proc(s: ^State, size: Vec2, angle: f32) -> f32 {
 	return min(s.safe[2] / bw, s.safe[3] / bh) * FIT_MARGIN
 }
 
-// The view to draw this frame: the Field's own, or partway through a turn.
-// Mid-turn the Field is scaled to fit at every angle, so it never spills
+// The view to draw this frame: the Domain's own, or partway through a turn.
+// Mid-turn the Domain is scaled to fit at every angle, so it never spills
 // off the screen while it swings round.
 update_view :: proc(s: ^State) {
 	target := target_view(s, current(s))

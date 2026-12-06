@@ -52,7 +52,7 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 		log.warnf("SDL_SetAppMetadata failed: %s", sdl.GetError()) // cosmetic; keep going
 	}
 
-	// The phone stays portrait; landscape Fields are drawn rotated (view.odin).
+	// The phone stays portrait; landscape Domains are drawn rotated (view.odin).
 	sdl.SetHint(sdl.HINT_ORIENTATIONS, "Portrait")
 	when !IS_MOBILE {
 		// Clicks become finger events, so desktop runs the phone's input path.
@@ -85,7 +85,7 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 	sdl.SetRenderVSync(app.renderer, 1)
 
 	if !game.init(&app.game) {
-		log.error("no Fields loaded")
+		log.error("no Domains loaded")
 		return .FAILURE
 	}
 
@@ -107,16 +107,16 @@ app_iterate :: proc "c" (appstate: rawptr) -> sdl.AppResult {
 
 	game.update(&app.game, f32(dt))
 	when !IS_MOBILE {
-		follow_field_orientation(app)
+		follow_domain_orientation(app)
 	}
 	game.draw(&app.game, app.renderer)
 	free_all(context.temp_allocator)
 	return .CONTINUE
 }
 
-// Desktop: resize the window to each Field's orientation, so the Field fills
+// Desktop: resize the window to each Domain's orientation, so the Domain fills
 // it without rotating. Phone mode keeps it portrait, like the phone.
-follow_field_orientation :: proc(app: ^App) {
+follow_domain_orientation :: proc(app: ^App) {
 	g := &app.game
 	if !g.window_dirty do return
 	g.window_dirty = false
@@ -143,11 +143,11 @@ app_event :: proc "c" (appstate: rawptr, event: ^sdl.Event) -> sdl.AppResult {
 			game.tap(&app.game)
 		// Desktop dev keys.
 		case sdl.K_R:
-			game.restart_field(&app.game)
+			game.restart_domain(&app.game)
 		case sdl.K_N:
-			game.skip_field(&app.game, 1)
+			game.skip_domain(&app.game, 1)
 		case sdl.K_P:
-			game.skip_field(&app.game, -1)
+			game.skip_domain(&app.game, -1)
 		case sdl.K_O:
 			app.game.phone_mode = !app.game.phone_mode
 			app.game.window_dirty = true

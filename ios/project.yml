@@ -39,7 +39,7 @@ targets:
         UIRequiresFullScreen: true
         UIStatusBarHidden: true
         UIApplicationSupportsIndirectInputEvents: true
-        # Locked to portrait. Landscape Fields are drawn rotated by the game
+        # Locked to portrait. Landscape Domains are drawn rotated by the game
         # itself (src/game/view.odin); the player turns the phone.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

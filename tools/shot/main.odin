@@ -3,10 +3,10 @@ Renders frames of the real game headless (SDL's offscreen video driver and
 software renderer) and saves them as BMP files. For checking visuals on a
 machine with no display, such as CI or a cloud session.
 
-	odin run tools/shot -- <field id> <out dir> <W>x<H> <tap times,...> <capture times,...>
+	odin run tools/shot -- <domain id> <out dir> <W>x<H> <tap times,...> <capture times,...>
 
 Example: odin run tools/shot -- 1.2 /tmp/shots 393x852 0.5 0.4,1.6,2.4
-Times are seconds after the Field becomes playable.
+Times are seconds after the Domain becomes playable.
 */
 package shot
 
@@ -31,7 +31,7 @@ parse_list :: proc(s: string) -> [dynamic]f32 {
 
 main :: proc() {
 	if len(os.args) < 6 {
-		fmt.eprintln("usage: shot <field id> <out dir> <W>x<H> <taps|-> <captures>")
+		fmt.eprintln("usage: shot <domain id> <out dir> <W>x<H> <taps|-> <captures>")
 		os.exit(2)
 	}
 	id, out_dir := os.args[1], os.args[2]
@@ -55,13 +55,13 @@ main :: proc() {
 
 	s := new(game.State)
 	if !game.init(s) do os.exit(1)
-	i := game.field_index(&s.lib, id)
+	i := game.domain_index(&s.lib, id)
 	if i < 0 {
-		fmt.eprintln("no Field", id)
+		fmt.eprintln("no Domain", id)
 		os.exit(1)
 	}
 	game.draw(s, r) // sets the view so the entry can turn from it
-	game.enter_field(s, i, false)
+	game.enter_domain(s, i, false)
 
 	DT :: f32(1.0 / 60.0)
 	for s.phase == .Entering do game.update(s, DT)
@@ -82,7 +82,7 @@ main :: proc() {
 			if surf == nil || !sdl.SaveBMP(surf, path) {
 				fmt.eprintln("save:", sdl.GetError())
 			} else {
-				fmt.println("wrote", path, "phase", s.phase, "field", game.current(s).id)
+				fmt.println("wrote", path, "phase", s.phase, "domain", game.current(s).id)
 			}
 			sdl.DestroySurface(surf)
 			next_cap += 1

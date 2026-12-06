@@ -3,8 +3,8 @@
 #   scripts/run_desktop.sh            debug build, run
 #   scripts/run_desktop.sh release    optimized build, run
 #
-# Keys: tap = click or Space. R restart, N/P next/previous Field,
-# O phone mode (portrait window, rotated Fields), Esc quit.
+# Keys: tap = click or Space. R restart, N/P next/previous Domain,
+# O phone mode (portrait window, rotated Domains), Esc quit.
 #
 # Where SDL3 comes from, first match wins:
 #   macOS 1. vendor/SDL3.xcframework (scripts/fetch_sdl_ios.sh): same pinned
@@ -63,14 +63,14 @@ if [[ -n "$LIB_DIR" ]]; then
 	LDFLAGS="-L$LIB_DIR -Wl,-rpath,$RPATH"
 fi
 
-# Dev builds read Fields from disk and reload them when a file changes.
+# Dev builds read Domains from disk and reload them when a file changes.
 # Release builds use the copies embedded at compile time, like the phone.
 DEFINES=()
 if [[ "${1:-}" != "release" ]]; then
-	DEFINES+=(-define:FIELDS_DIR="$ROOT/fields")
+	DEFINES+=(-define:DOMAINS_DIR="$ROOT/domains")
 fi
-# Jump straight to a Field: START_FIELD=1.2 scripts/run_desktop.sh
-[[ -n "${START_FIELD:-}" ]] && DEFINES+=(-define:START_FIELD="$START_FIELD")
+# Jump straight to a Domain: START_DOMAIN=1.2 scripts/run_desktop.sh
+[[ -n "${START_DOMAIN:-}" ]] && DEFINES+=(-define:START_DOMAIN="$START_DOMAIN")
 
 EXTRA=()
 [[ -n "$LDFLAGS" ]] && EXTRA+=(-extra-linker-flags:"$LDFLAGS")
