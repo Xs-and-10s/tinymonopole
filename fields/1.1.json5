@@ -1,0 +1,18 @@
+// Field 1.1: "Flip". One tap: the wall you cling to pushes you away and the
+// gate across the corridor pulls you in.
+{
+  id: "1.1",
+  orientation: "landscape",
+  size: [20, 9.5],
+  start: { at: [0.55, 4.75], charge: "pos" },
+  bodies: [
+    // corridor walls (neutral)
+    { kind: "wall", a: [2.2, 2.6], b: [17.8, 2.6] },
+    { kind: "wall", a: [2.2, 6.9], b: [17.8, 6.9] },
+    // where you start: a negative wall you cling to while positive
+    { kind: "gate", role: "entry", charge: "neg", a: [0, 3.0], b: [0, 6.5] },
+    // the way out: a positive gate; pass through it while negative
+    { kind: "gate", charge: "pos", a: [20, 3.0], b: [20, 6.5], next: "1.2" },
+  ],
+  solution: [0.5],
+}

@@ -1,0 +1,16 @@
+// Field 1.2: "Slingshot". You come out of 1.1's gate still negative. One tap
+// launches you off it; the black hole swings you up into the gate.
+{
+  id: "1.2",
+  orientation: "portrait",
+  size: [9.5, 20],
+  start: { at: [0.55, 17.5], charge: "neg" },
+  bodies: [
+    // 1.1's exit gate, now behind you
+    { kind: "gate", role: "entry", charge: "pos", a: [0, 15.75], b: [0, 19.25] },
+    { kind: "hole", at: [4.0, 15.0], strength: 180 },
+    // the way out, top edge on the right: negative, so pass through it positive
+    { kind: "gate", charge: "neg", a: [5.75, 0], b: [9.25, 0] },
+  ],
+  solution: [0.5],
+}

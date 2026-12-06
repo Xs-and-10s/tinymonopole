@@ -1,0 +1,100 @@
+# Field file format (proposal)
+
+One file per Field, in `fields/`, named after its id (`fields/1.2.json5`).
+The game finds Fields by the `id` inside, not by file name.
+
+The format is **JSON5**: JSON with comments, unquoted keys and trailing
+commas. Odin's `core:encoding/json` parses it straight into the structs in
+`src/world/world.odin`, so there is no hand-written parser to maintain, and
+any editor can syntax-highlight it.
+
+## How it's loaded
+
+- **Phone and release builds:** every file in `fields/` is embedded in the
+  binary at compile time (`#load_directory`). No bundle resources, and a
+  Field can't go missing at run time. Xcode's pre-build step rebuilds the
+  Odin library each time, so edited Fields are picked up on the next Run.
+- **Desktop dev builds** (`scripts/run_desktop.sh`): the game reads `fields/`
+  from disk and **reloads within half a second of a save**, restarting the
+  current Field. A file with an error logs it and the game keeps the old
+  data until you fix it.
+- **Tests** (`odin test tests/fields`): every Field must parse and validate,
+  its `solution` must reach an exit, not tapping must not, and every exit
+  must lead to a Field that exists.
+
+## Example
+
+```json5
+// Field 1.2: "Slingshot"
+{
+  id: "1.2",
+  orientation: "portrait",          // "landscape" or "portrait"
+  size: [9.5, 20],                  // world units; must match the orientation
+  start: { at: [0.55, 17.5], charge: "neg" },
+  bodies: [
+    { kind: "gate", role: "entry", charge: "pos", a: [0, 15.75], b: [0, 19.25] },
+    { kind: "hole", at: [4.0, 15.0], strength: 180 },
+    { kind: "gate", charge: "neg", a: [5.75, 0], b: [9.25, 0] },  // exit
+  ],
+  solution: [0.5],                  // tap times (s) that solve it; for tests
+}
+```
+
+## Reference
+
+Coordinates are world units with **y pointing down** (like the screen). The
+short side of a Field is about 10 units; phones are about 2.17:1, so
+`[20, 9.5]` (landscape) and `[9.5, 20]` (portrait) fill the screen with a
+small margin. The Field's edges are always solid neutral walls.
+
+### Field
+
+| Key           | Type              | Notes |
+|---------------|-------------------|-------|
+| `id`          | string            | `"1.2"`. Required. |
+| `orientation` | `landscape` / `portrait` | The game sets the screen to this. |
+| `size`        | `[w, h]`          | Landscape needs `w >= h`; portrait `h > w`. |
+| `start`       | `{at, charge}`    | Where the orb starts and its polarity (`pos` or `neg`). Put it touching the entry gate. |
+| `bodies`      | list              | Everything in the Field. |
+| `solution`    | list of seconds   | Tap times that finish it. Tests only. |
+
+### Bodies
+
+Every body has a `kind`. Keys left out take the kind's default.
+
+| Key        | Applies to   | Meaning |
+|------------|--------------|---------|
+| `kind`     | all          | `wall`, `pole`, `gate`, `hole` |
+| `charge`   | wall, pole, gate | `pos`, `neg`, or `neutral` (default). Gates must be charged. |
+| `a`, `b`   | wall, gate   | The segment's two ends. |
+| `at`       | pole, hole   | Centre. |
+| `radius`   | all          | Disc radius, or half a segment's thickness. Holes: the core you mustn't touch. |
+| `strength` | all          | Peak acceleration at contact (charges), or mass (holes). |
+| `range`    | all          | How far the force reaches from the body's surface (to the orb's edge). |
+| `role`     | gate         | `exit` (default) or `entry` (the gate you came in by; a charged wall). |
+| `next`     | exit gate    | Id of the Field it leads to. Empty: back to the start of the slice. |
+
+Defaults:
+
+| kind | radius | strength | range |
+|------|--------|----------|-------|
+| wall | 0.18   | 30       | 3     |
+| pole | 0.5    | 40       | 5     |
+| gate | 0.2    | 40       | 6     |
+| hole | 0.65   | 140      | 9     |
+
+## Growing the format
+
+New kinds from the Level 1 sketches would slot in as new `kind` values with
+their own keys: `rail` (`a`, `b`, `width`, `strength`), `flipper` (`at`,
+`angle`, `length`, `charge`), and a `turn` trigger (`a`, `b`,
+`orientation`). If a Level ever wants a visual editor, this format is
+simple enough to export to from one.
+
+## Tuning loop
+
+1. `scripts/run_desktop.sh` (or `START_FIELD=1.2 scripts/run_desktop.sh`).
+2. Edit `fields/1.2.json5` and save; the Field restarts with the change.
+3. `odin run tools/tune -- fields/1.2.json5 0.5` plays it headless with a
+   tap at 0.5 s and prints the orb's path and outcome.
+4. `odin test tests/fields` before committing.

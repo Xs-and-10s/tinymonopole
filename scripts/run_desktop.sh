@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Build and run on desktop (macOS or Linux) for fast iteration.
+#   scripts/run_desktop.sh            debug build, run
+#   scripts/run_desktop.sh release    optimized build, run
+#
+# Keys: tap = click or Space. R restart, N/P next/previous Field,
+# O phone mode (portrait window, rotated Fields), Esc quit.
+#
+# Where SDL3 comes from, first match wins:
+#   macOS 1. vendor/SDL3.xcframework (scripts/fetch_sdl_ios.sh): same pinned
+#            SDL as the iOS build. Recommended.
+#         2. Homebrew: brew install sdl3
+#   Linux    pkg-config sdl3, or anything already on the linker path.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ODIN="${ODIN:-odin}"
+source "$ROOT/scripts/odin_version_check.sh"
+odin_version_check "$ODIN"
+OUT_DIR="$ROOT/build/desktop"
+mkdir -p "$OUT_DIR"
+
+OPT=(-debug)
+[[ "${1:-}" == "release" ]] && OPT=(-o:speed)
+
+die() { echo "error: $*" >&2; exit 1; }
+
+LIB_DIR=""   # directory holding libSDL3.dylib / libSDL3.so
+RPATH=""     # where the binary finds SDL3 at run time
+
+if [[ "$(uname)" == "Darwin" ]]; then
+	XCF="$ROOT/vendor/SDL3.xcframework"
+	if [[ -d "$XCF" ]]; then
+		# vendor:sdl3 links with -lSDL3, so expose the framework binary under
+		# that name. Its install name is @rpath/SDL3.framework/SDL3, so the
+		# rpath is the slice directory that holds SDL3.framework.
+		SLICE="$(find "$XCF" -maxdepth 1 -type d -name 'macos-*' | head -n1)"
+		[[ -n "$SLICE" && -e "$SLICE/SDL3.framework/SDL3" ]] || die "no macOS slice in $XCF"
+		LIB_DIR="$OUT_DIR/lib"
+		mkdir -p "$LIB_DIR"
+		ln -sf "$SLICE/SDL3.framework/SDL3" "$LIB_DIR/libSDL3.dylib"
+		RPATH="$SLICE"
+		echo "Using SDL3 from $XCF"
+	elif command -v brew >/dev/null && [[ -e "$(brew --prefix)/lib/libSDL3.dylib" ]]; then
+		LIB_DIR="$(brew --prefix)/lib"
+		RPATH="$LIB_DIR"
+		echo "Using SDL3 from Homebrew ($LIB_DIR)"
+	else
+		die "SDL3 not found. Either run scripts/fetch_sdl_ios.sh (recommended: same SDL as iOS) or: brew install sdl3"
+	fi
+else
+	if command -v pkg-config >/dev/null && pkg-config --exists sdl3; then
+		LIB_DIR="$(pkg-config --variable=libdir sdl3)"
+		RPATH="$LIB_DIR"
+		echo "Using SDL3 from pkg-config ($LIB_DIR)"
+	else
+		echo "warning: pkg-config can't find sdl3; relying on the default linker path" >&2
+	fi
+fi
+
+LDFLAGS=""
+if [[ -n "$LIB_DIR" ]]; then
+	LDFLAGS="-L$LIB_DIR -Wl,-rpath,$RPATH"
+fi
+
+# Dev builds read Fields from disk and reload them when a file changes.
+# Release builds use the copies embedded at compile time, like the phone.
+DEFINES=()
+if [[ "${1:-}" != "release" ]]; then
+	DEFINES+=(-define:FIELDS_DIR="$ROOT/fields")
+fi
+# Jump straight to a Field: START_FIELD=1.2 scripts/run_desktop.sh
+[[ -n "${START_FIELD:-}" ]] && DEFINES+=(-define:START_FIELD="$START_FIELD")
+
+EXTRA=()
+[[ -n "$LDFLAGS" ]] && EXTRA+=(-extra-linker-flags:"$LDFLAGS")
+
+exec "$ODIN" run "$ROOT/src" "${OPT[@]}" -vet ${DEFINES[@]+"${DEFINES[@]}"} ${EXTRA[@]+"${EXTRA[@]}"} -out:"$OUT_DIR/tinymonopole"
