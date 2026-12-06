@@ -1,4 +1,4 @@
-// Domain 1.1: "Flip". One tap: the wall you cling to pushes you away and the
+// Domain 1.1: "Flip". One tap: the gate you cling to pushes you away and the
 // gate across the corridor pulls you in.
 {
   id: "1.1",
@@ -6,13 +6,13 @@
   size: [20, 9.5],
   start: { at: [0.55, 4.75], charge: "pos" },
   bodies: [
-    // corridor walls (neutral)
-    { kind: "wall", a: [2.2, 2.6], b: [17.8, 2.6] },
-    { kind: "wall", a: [2.2, 6.9], b: [17.8, 6.9] },
-    // where you start: a negative wall you cling to while positive
-    { kind: "gate", role: "entry", charge: "neg", a: [0, 3.0], b: [0, 6.5] },
+    // corridor walls (neutral), running gate to gate
+    { kind: "wall", a: [0.08, 2.6], b: [19.92, 2.6] },
+    { kind: "wall", a: [0.08, 6.9], b: [19.92, 6.9] },
+    // where you start: a negative gate you cling to while positive
+    { kind: "gate", role: "entry", charge: "neg", a: [0, 2.6], b: [0, 6.9] },
     // the way out: a positive gate; pass through it while negative
-    { kind: "gate", charge: "pos", a: [20, 3.0], b: [20, 6.5], next: "1.2" },
+    { kind: "gate", charge: "pos", a: [20, 2.6], b: [20, 6.9], next: "1.2" },
   ],
   solution: [0.5],
 }

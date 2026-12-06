@@ -40,18 +40,26 @@ The colours carry the rules, so they must read instantly.
 | Black hole   | black disc, pale violet rim, specks spiralling in            | pulls you in whatever your charge     |
 | Ground       | near-black slate floor with tiny twinkling stars             | nothing                               |
 
-- The orb is drawn in its current polarity's colour, with a soft glow and a
-  short trail that keeps the colour it had at each point, so you can see
+- The orb is drawn in its current polarity's colour, with a tight bright
+  aura and a short trail that keeps the colour it had at each point, so you can see
   where you flipped. A flip pops the orb and sends out a ring in the new
   colour.
-- Every charged thing has a faint **aura** in its colour that fades to
-  nothing exactly where its field ends (its range). You can read range
-  without text.
-- Black holes cast a dark "shadow" over their field, a little lensing
-  glow, and specks spiralling in. The specks show that the pull doesn't care
+- Every glowing thing (the orb, charged walls, poles, gates) has an
+  **aura**: a small, tight, bright glow hugging its surface, about 0.3 units
+  wide. Changed 2026-12-06 from a large soft haze, at Mark's request.
+- Separately, a charged thing's **field** is shown as a very faint wash in
+  its colour that fades to nothing exactly at its range. You can still read
+  range without text.
+- Walls are thin, square-ended boxes (0.16 units thick), so they look rigid:
+  something hard you bounce off, not a soft rounded stroke.
+- Hitting something solid hard enough to bounce makes a **pop**: a white
+  flash and a fast ring at the contact point, and the orb swells briefly.
+- Black holes cast a dark "shadow" over their field, a tight lensing glow,
+  and specks spiralling in. The specks show that the pull doesn't care
   about charge.
-- Gates are thicker than walls, have posts at both ends, and exit gates
-  pulse. The gate you came in by (the entry gate) is dimmed.
+- Gates are thicker than walls, with round posts at both ends as wide as the
+  gate itself, and exit gates pulse. The gate you came in by (the entry
+  gate) is dimmed.
 - No text in play. Debug builds show the Domain id in a corner, for
   development only.
 
@@ -109,7 +117,7 @@ wall pushes perpendicular to itself, like a field line.
 
 | Kind | radius | strength (peak accel) | range |
 |------|--------|-----------------------|-------|
-| wall | 0.18 (half thickness) | 30 | 3 |
+| wall | 0.08 (half thickness) | 30 | 3 |
 | pole | 0.5  | 40 | 5 |
 | gate | 0.2  | 40 | 6 |
 
@@ -119,19 +127,29 @@ wall pushes perpendicular to itself, like a field line.
 
 with the softening `0.8` keeping it finite near the core, faded out
 smoothly between 60% and 100% of its range (default 9) so it, too, has an
-edge. Default mass 140; Domain 1.2 uses 180. The core radius (0.65) is the
+edge. Default mass 140; Domain 1.2 uses 200. The core radius (0.65) is the
 point of no return.
 
 **Clamps and feel.**
 
 - Drag: 25% of velocity per second, so motion settles and stays readable.
 - Max speed: 22 units/s.
-- Collisions push the orb out of solid things. Impacts bounce (0.55 off
-  neutral things, 0.25 off charged ones) unless slower than 1.5 units/s, so
-  resting contact never jitters.
+- Collisions push the orb out of solid things. Impacts bounce (0.8 off
+  neutral things, so walls give a crisp pop; 0.3 off charged ones) unless
+  slower than 0.6 units/s into the surface, so resting contact never
+  jitters.
 - Contact friction scales with how hard forces press you into a surface
   (coefficient 0.9). This is what makes you **cling** to something that
-  attracts you, even with a black hole tugging sideways.
+  attracts you, even with a black hole tugging sideways. Friction is
+  applied before the orb moves each step, so it is truly static: a clinging
+  orb stays exactly where it is however long you wait. (Until 2026-12-06 it
+  was applied after the move, which let a sideways pull creep the orb along
+  about 0.05 units a second; in 1.2 the black hole slowly dragged an idle
+  orb off the entry gate until no tap could save it.)
+- **Release kick.** When a flip makes something you're resting on repel
+  you, you get an instant 6 units/s push straight off its surface on top of
+  its field. Launches start at speed instead of easing out of contact, like
+  letting go of a bubble under water.
 - An exit gate counts as passed when you're within 0.06 of it while
   opposite in charge.
 
@@ -153,7 +171,8 @@ part of the rhythm.
 
 **1.1 "Flip" (landscape).** You start on the left, positive, clinging to a
 negative entry gate. A neutral-walled corridor leads right to a positive
-gate. One tap: you turn negative, the wall throws you off and the gate pulls
+gate; the walls run all the way from gate to gate, so the gates read as
+fixed ends of the corridor rather than paddles. One tap: you turn negative, the wall throws you off and the gate pulls
 you through. Teaches: tap flips colour; like repels, opposite attracts; the
 gate is the goal. Timing doesn't matter.
 
@@ -161,9 +180,12 @@ gate is the goal. Timing doesn't matter.
 positive gate, still negative and clinging to it. The exit is a *negative*
 gate on the right of the top edge (it has to be negative: one tap makes you
 positive). A black hole sits up and to the right of you. One tap: the gate
-throws you right, the hole bends you round its far side and up the right
-wall into the gate. Teaches: black holes pull whatever your colour, and a
-near miss is a slingshot. Timing doesn't matter.
+throws you right, the hole bends you round its far side, you bounce with a
+pop off the right wall, and the gate pulls you in. Teaches: black holes pull
+whatever your colour, and a near miss is a slingshot. Timing doesn't
+matter, and the Domain stays winnable however long you wait before tapping
+(the tests check a tap after 60 s, and that an idle orb doesn't move in
+120 s).
 
 ### Sketches (not built)
 

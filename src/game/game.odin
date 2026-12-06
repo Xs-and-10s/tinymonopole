@@ -56,6 +56,11 @@ State :: struct {
 	attempts:    int, // tries at the current Domain
 	last_flip:   f64, // time of the last flip, for the ring effect
 
+	// The last hard impact, for the pop effect (draw.odin).
+	pop_time:     f64,
+	pop_at:       Vec2,
+	pop_strength: f32, // 0..1
+
 	// The orb's recent path, for the trail.
 	trail:       [TRAIL_LEN]Trail_Sample,
 	trail_head:  int,
@@ -113,6 +118,7 @@ enter_domain :: proc(s: ^State, index: int, turn: bool) {
 	s.accum = 0
 	s.pending_taps = 0
 	s.trail_len = 0
+	s.pop_time = 0
 	s.turning = turn && s.turn_from.scale > 0 && view_differs(s.turn_from, target_view(s, f))
 	s.window_dirty = true
 	s.window_portrait = f.orientation == .portrait
@@ -167,7 +173,13 @@ update :: proc(s: ^State, dt: f32) {
 				world.flip(&s.sim)
 				s.last_flip = s.time
 			}
-			switch world.step(&s.sim) {
+			ev := world.step(&s.sim)
+			if ev == .None && s.sim.impact >= POP_MIN {
+				s.pop_time = s.time
+				s.pop_at = s.sim.impact_at
+				s.pop_strength = clamp(s.sim.impact / 6, 0.45, 1)
+			}
+			switch ev {
 			case .None:
 			case .Exit:
 				b := current(s).bodies[s.sim.gate]
