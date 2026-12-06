@@ -1,0 +1,417 @@
+/*
+Rendering. Colours carry the rules, so they live here as named constants:
+
+	positive  sunny orange
+	negative  deep blue to indigo
+	neutral   off-white
+	black     black holes (with a pale rim so they read on the dark ground)
+	ground    near-black slate with tiny stars
+
+Every shape is built from one primitive, a capsule outline (a disc is a
+capsule with both ends at one point), transformed vertex by vertex through
+the view. That keeps everything correct under any rotation, which the
+landscape-in-portrait view needs. Soft glows and force auras are triangle
+strips whose alpha fades to zero.
+*/
+package game
+
+import "core:c"
+import "core:fmt"
+import "core:math"
+import sdl "vendor:sdl3"
+
+import "../world"
+
+Color :: [4]f32
+
+POS         :: Color{1.00, 0.60, 0.12, 1}
+POS_LIGHT   :: Color{1.00, 0.84, 0.48, 1}
+NEG         :: Color{0.30, 0.32, 0.95, 1}
+NEG_LIGHT   :: Color{0.60, 0.62, 1.00, 1}
+NEUTRAL     :: Color{0.92, 0.91, 0.86, 1}
+GROUND      :: Color{0.020, 0.024, 0.034, 1} // outside the Field
+FIELD_FLOOR :: Color{0.050, 0.058, 0.078, 1}
+HOLE_RIM    :: Color{0.78, 0.74, 0.95, 1}
+
+AURA_ALPHA :: 0.13 // force auras at the body's surface
+
+charge_color :: proc(c: world.Charge) -> Color {
+	switch c {
+	case .pos: return POS
+	case .neg: return NEG
+	case .neutral:
+	}
+	return NEUTRAL
+}
+
+charge_light :: proc(c: world.Charge) -> Color {
+	switch c {
+	case .pos: return POS_LIGHT
+	case .neg: return NEG_LIGHT
+	case .neutral:
+	}
+	return NEUTRAL
+}
+
+with_alpha :: proc(col: Color, a: f32) -> Color {
+	return {col.r, col.g, col.b, col.a * a}
+}
+
+// ---------------------------------------------------------------------------
+// Primitives.
+
+OUTLINE_HALF :: 18 // points per half circle
+OUTLINE_N    :: OUTLINE_HALF * 2
+
+// The outline of a capsule around segment a-b with radius r, in world units.
+capsule_outline :: proc(a, b: Vec2, r: f32) -> (pts: [OUTLINE_N]Vec2) {
+	d := b - a
+	l := math.sqrt(d.x * d.x + d.y * d.y)
+	dir := l > 1e-5 ? d / l : Vec2{1, 0}
+	base := math.atan2(dir.y, dir.x)
+	for i in 0 ..< OUTLINE_HALF {
+		t := f32(i) / f32(OUTLINE_HALF - 1)
+		a0 := base - math.PI / 2 + t * math.PI // around b
+		a1 := base + math.PI / 2 + t * math.PI // around a
+		pts[i] = b + Vec2{math.cos(a0), math.sin(a0)} * r
+		pts[OUTLINE_HALF + i] = a + Vec2{math.cos(a1), math.sin(a1)} * r
+	}
+	return
+}
+
+vert :: proc(p: Vec2, col: Color) -> sdl.Vertex {
+	return {position = {p.x, p.y}, color = {col.r, col.g, col.b, col.a}}
+}
+
+// Filled convex outline (world units), fanned from its centroid.
+fill :: proc(r: ^sdl.Renderer, v: View, pts: []Vec2, col: Color) {
+	if col.a <= 0.002 do return
+	center: Vec2
+	for p in pts do center += p
+	center /= f32(len(pts))
+	cs := to_screen(v, center)
+	verts: [OUTLINE_N * 3]sdl.Vertex
+	n := 0
+	for i in 0 ..< len(pts) {
+		verts[n + 0] = vert(cs, col)
+		verts[n + 1] = vert(to_screen(v, pts[i]), col)
+		verts[n + 2] = vert(to_screen(v, pts[(i + 1) % len(pts)]), col)
+		n += 3
+	}
+	sdl.RenderGeometry(r, nil, &verts[0], c.int(n), nil, 0)
+}
+
+// A band between two outlines with matching points, colour fading from
+// inner to outer.
+band :: proc(r: ^sdl.Renderer, v: View, inner, outer: []Vec2, ci, co: Color) {
+	if ci.a <= 0.002 && co.a <= 0.002 do return
+	verts: [OUTLINE_N * 6]sdl.Vertex
+	n := 0
+	for i in 0 ..< len(inner) {
+		j := (i + 1) % len(inner)
+		i0, i1 := to_screen(v, inner[i]), to_screen(v, inner[j])
+		o0, o1 := to_screen(v, outer[i]), to_screen(v, outer[j])
+		verts[n + 0] = vert(i0, ci)
+		verts[n + 1] = vert(o0, co)
+		verts[n + 2] = vert(o1, co)
+		verts[n + 3] = vert(i0, ci)
+		verts[n + 4] = vert(o1, co)
+		verts[n + 5] = vert(i1, ci)
+		n += 6
+	}
+	sdl.RenderGeometry(r, nil, &verts[0], c.int(n), nil, 0)
+}
+
+capsule :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, radius: f32, col: Color) {
+	pts := capsule_outline(a, b, radius)
+	fill(r, v, pts[:], col)
+}
+
+disc :: proc(r: ^sdl.Renderer, v: View, p: Vec2, radius: f32, col: Color) {
+	capsule(r, v, p, p, radius, col)
+}
+
+// A soft halo from radius r0 (colour col) out to r1 (transparent).
+halo :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, r0, r1: f32, col: Color) {
+	inner := capsule_outline(a, b, r0)
+	outer := capsule_outline(a, b, r1)
+	band(r, v, inner[:], outer[:], col, with_alpha(col, 0))
+}
+
+ring :: proc(r: ^sdl.Renderer, v: View, p: Vec2, r0, r1: f32, col: Color) {
+	inner := capsule_outline(p, p, r0)
+	outer := capsule_outline(p, p, r1)
+	band(r, v, inner[:], outer[:], col, col)
+}
+
+// A force aura: strongest at the surface, gone at `range`, shaped roughly
+// like the (1 - x)^2 falloff in world.accel.
+aura :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, radius, range: f32, col: Color, strength: f32) {
+	mid := radius + range * 0.35
+	in_ := capsule_outline(a, b, radius)
+	mi := capsule_outline(a, b, mid)
+	out := capsule_outline(a, b, radius + range)
+	c0 := with_alpha(col, AURA_ALPHA * strength)
+	c1 := with_alpha(col, AURA_ALPHA * strength * 0.42)
+	band(r, v, in_[:], mi[:], c0, c1)
+	band(r, v, mi[:], out[:], c1, with_alpha(col, 0))
+}
+
+// ---------------------------------------------------------------------------
+// Stars: screen space, so they stay put while a Field turns.
+
+STAR_COUNT :: 140
+
+Star :: struct {
+	pos:   Vec2, // 0..1 of the screen
+	size:  f32,  // fraction of the shorter screen side
+	alpha: f32,
+	phase: f32,
+}
+
+Stars :: struct {
+	star_list: [STAR_COUNT]Star,
+}
+
+stars_init :: proc(s: ^State) {
+	seed: u32 = 0x7A11_0E5E
+	rnd :: proc(x: ^u32) -> f32 {
+		x^ ~= x^ << 13
+		x^ ~= x^ >> 17
+		x^ ~= x^ << 5
+		return f32(x^ >> 8) / f32(1 << 24)
+	}
+	for &st in s.star_list {
+		st = {
+			pos   = {rnd(&seed), rnd(&seed)},
+			size  = math.lerp(f32(0.0010), f32(0.0028), rnd(&seed) * rnd(&seed)),
+			alpha = math.lerp(f32(0.15), f32(0.65), rnd(&seed)),
+			phase = rnd(&seed) * math.TAU,
+		}
+	}
+}
+
+draw_stars :: proc(s: ^State, r: ^sdl.Renderer) {
+	short := min(s.screen.x, s.screen.y)
+	t := f32(s.time)
+	for st in s.star_list {
+		a := st.alpha * (0.75 + 0.25 * math.sin(t * 1.7 + st.phase))
+		sdl.SetRenderDrawColorFloat(r, 0.85, 0.88, 1, a)
+		half := max(st.size * short, 0.6)
+		rect := sdl.FRect{st.pos.x * s.screen.x - half, st.pos.y * s.screen.y - half, half * 2, half * 2}
+		sdl.RenderFillRect(r, &rect)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The frame.
+
+draw :: proc(s: ^State, r: ^sdl.Renderer) {
+	w, h: c.int
+	_ = sdl.GetRenderOutputSize(r, &w, &h)
+	s.screen = {f32(w), f32(h)}
+	sx, sy, sw, sh := safe_area(r, s.screen.x, s.screen.y)
+	s.safe = {sx, sy, sw, sh}
+	update_view(s)
+	v := s.view
+	f := current(s)
+
+	sdl.SetRenderDrawBlendMode(r, sdl.BLENDMODE_BLEND)
+	sdl.SetRenderDrawColorFloat(r, GROUND.r, GROUND.g, GROUND.b, 1)
+	sdl.RenderClear(r)
+
+	// Fade the whole Field in and out with the flow.
+	fade: f32 = 1
+	switch s.phase {
+	case .Entering:
+		fade = ease(s.phase_time / (s.turning ? TURN_TIME * 0.8 : ENTER_TIME))
+	case .Exiting:
+		fade = 1 - ease((s.phase_time - EXIT_TIME * 0.4) / (EXIT_TIME * 0.6))
+	case .Dying:
+		fade = 1 - 0.5 * ease((s.phase_time - DIE_TIME * 0.6) / (DIE_TIME * 0.4))
+	case .Playing:
+	}
+
+	// The Field's floor, then the stars over everything.
+	corners := [4]Vec2{{0, 0}, {f.size.x, 0}, f.size, {0, f.size.y}}
+	fill(r, v, corners[:], with_alpha(FIELD_FLOOR, fade))
+	draw_stars(s, r)
+	draw_edges(r, v, f, fade)
+
+	for b in f.bodies do draw_aura(s, r, v, b, fade)
+	for b in f.bodies do draw_body(s, r, v, b, fade)
+	draw_trail(s, r, v, fade)
+	draw_orb(s, r, v)
+
+	when ODIN_DEBUG {
+		draw_dev_label(s, r, f)
+	}
+	sdl.RenderPresent(r)
+}
+
+// The Field's edges are neutral walls: draw them as a faint off-white frame.
+draw_edges :: proc(r: ^sdl.Renderer, v: View, f: ^world.Field, fade: f32) {
+	col := with_alpha(NEUTRAL, 0.22 * fade)
+	t: f32 = 0.05
+	capsule(r, v, {0, 0}, {f.size.x, 0}, t, col)
+	capsule(r, v, {0, f.size.y}, {f.size.x, f.size.y}, t, col)
+	capsule(r, v, {0, 0}, {0, f.size.y}, t, col)
+	capsule(r, v, {f.size.x, 0}, {f.size.x, f.size.y}, t, col)
+}
+
+draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
+	t := f32(s.time)
+	switch b.kind {
+	case .hole:
+		// A gravitational shadow: darker than the floor, fading out where
+		// the pull fades.
+		halo(r, v, b.at, b.at, b.radius, b.range * 0.75, Color{0, 0, 0, 0.75 * fade})
+		// and a faint lensing glow just outside the core
+		halo(r, v, b.at, b.at, b.radius * 1.15, b.radius * 2.6, with_alpha(HOLE_RIM, 0.10 * fade))
+	case .wall, .pole, .gate:
+		if b.charge == .neutral do return
+		a, e := ends(b)
+		k: f32 = 1
+		if b.kind == .gate && b.role == .exit do k = 1.1 + 0.35 * math.sin(t * 3.2)
+		if b.kind == .gate && b.role == .entry do k = 0.7
+		aura(r, v, a, e, b.radius, b.range, charge_color(b.charge), k * fade)
+	}
+}
+
+ends :: proc(b: world.Body) -> (a, e: Vec2) {
+	switch b.kind {
+	case .wall, .gate: return b.a, b.b
+	case .pole, .hole: return b.at, b.at
+	}
+	return
+}
+
+draw_body :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
+	t := f32(s.time)
+	col := charge_color(b.charge)
+	switch b.kind {
+	case .wall:
+		capsule(r, v, b.a, b.b, b.radius, with_alpha(col, fade))
+		if b.charge != .neutral {
+			capsule(r, v, b.a, b.b, b.radius * 0.4, with_alpha(charge_light(b.charge), 0.8 * fade))
+		}
+	case .pole:
+		disc(r, v, b.at, b.radius, with_alpha(col, fade))
+		disc(r, v, b.at, b.radius * 0.55, with_alpha(charge_light(b.charge), 0.7 * fade))
+	case .gate:
+		// Thicker than a wall, with posts at the ends and a bright core.
+		dim: f32 = b.role == .entry ? 0.6 : 1
+		pulse: f32 = b.role == .exit ? 0.75 + 0.25 * math.sin(t * 3.2) : 0.6
+		capsule(r, v, b.a, b.b, b.radius, with_alpha(col, dim * fade))
+		capsule(r, v, b.a, b.b, b.radius * 0.45, with_alpha(charge_light(b.charge), pulse * dim * fade))
+		disc(r, v, b.a, b.radius * 1.9, with_alpha(col, dim * fade))
+		disc(r, v, b.b, b.radius * 1.9, with_alpha(col, dim * fade))
+	case .hole:
+		draw_hole(s, r, v, b, fade)
+	}
+}
+
+HOLE_SPECKS :: 22
+
+draw_hole :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
+	t := f32(s.time)
+	// Specks spiralling in: they show the pull, and that it's the same pull
+	// whatever your charge.
+	for i in 0 ..< HOLE_SPECKS {
+		seed := f32(i) * 0.618
+		life := math.mod(seed + t * 0.22, 1) // 0 = outer edge, 1 = swallowed
+		rad := b.radius * (1.1 + 2.6 * (1 - life) * (1 - life))
+		ang := seed * math.TAU * 3 + t * (0.6 + 1.4 / (rad / b.radius))
+		p := b.at + Vec2{math.cos(ang), math.sin(ang)} * rad
+		a := 0.45 * math.sin(life * math.PI) * fade
+		disc(r, v, p, 0.06, with_alpha(HOLE_RIM, a))
+	}
+	disc(r, v, b.at, b.radius, Color{0, 0, 0, fade})
+	inner := capsule_outline(b.at, b.at, b.radius * 0.96)
+	outer := capsule_outline(b.at, b.at, b.radius * 1.22)
+	band(r, v, inner[:], outer[:], with_alpha(HOLE_RIM, 0.8 * fade), with_alpha(HOLE_RIM, 0))
+}
+
+draw_trail :: proc(s: ^State, r: ^sdl.Renderer, v: View, fade: f32) {
+	if s.phase == .Entering do return
+	for i in 0 ..< s.trail_len {
+		idx := (s.trail_head - 1 - i + TRAIL_LEN) % TRAIL_LEN
+		sm := s.trail[idx]
+		k := 1 - f32(i + 1) / f32(TRAIL_LEN + 1)
+		disc(r, v, sm.pos, world.ORB_RADIUS * (0.25 + 0.55 * k), with_alpha(charge_color(sm.charge), 0.35 * k * k * fade))
+	}
+}
+
+draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
+	pos := s.sim.pos
+	size: f32 = 1
+	alpha: f32 = 1
+	switch s.phase {
+	case .Entering:
+		k := s.phase_time / (s.turning ? TURN_TIME : ENTER_TIME)
+		size = 0.4 + 0.6 * ease_out(k)
+		alpha = ease(k * 1.5)
+	case .Playing:
+	case .Exiting:
+		k := ease(s.phase_time / (EXIT_TIME * 0.6))
+		pos = math.lerp(s.death_pos, s.exit_point, k)
+		size = 1 - 0.8 * k
+		alpha = 1 - ease((s.phase_time - EXIT_TIME * 0.5) / (EXIT_TIME * 0.5))
+	case .Dying:
+		// Spiral in.
+		k := ease(s.phase_time / (DIE_TIME * 0.7))
+		d := s.death_pos - s.hole_point
+		ang := k * math.PI * 1.5
+		c, sn := math.cos(ang), math.sin(ang)
+		rot := Vec2{d.x * c - d.y * sn, d.x * sn + d.y * c}
+		pos = s.hole_point + rot * (1 - k)
+		size = 1 - 0.9 * k
+		alpha = 1 - k * 0.6
+	}
+	if alpha <= 0.01 do return
+
+	charge := s.sim.charge
+	col := charge_color(charge)
+	rad := world.ORB_RADIUS * size
+
+	// Flip feedback: a quick pop and a ring in the new colour.
+	since := f32(s.time - s.last_flip)
+	if since < 0.35 && s.phase == .Playing {
+		k := since / 0.35
+		rad *= 1 + 0.25 * (1 - k) * (1 - k)
+		ring(r, v, pos, world.ORB_RADIUS * (1 + 2.5 * k), world.ORB_RADIUS * (1.12 + 2.5 * k), with_alpha(charge_light(charge), 0.8 * (1 - k)))
+	}
+
+	halo(r, v, pos, pos, rad, rad * 3.2, with_alpha(col, 0.35 * alpha))
+	disc(r, v, pos, rad, with_alpha(col, alpha))
+	disc(r, v, pos, rad * 0.55, with_alpha(charge_light(charge), 0.9 * alpha))
+}
+
+// ---------------------------------------------------------------------------
+// Screen helpers (copied from Sinefield).
+
+// The safe area in pixels: the part of the screen not under the notch,
+// Dynamic Island, rounded corners, or home indicator.
+safe_area :: proc(r: ^sdl.Renderer, fw, fh: f32) -> (x, y, w, h: f32) {
+	x, y, w, h = 0, 0, fw, fh
+	win := sdl.GetRenderWindow(r)
+	if win == nil do return
+	ww, wh: c.int
+	rect: sdl.Rect
+	if !sdl.GetWindowSize(win, &ww, &wh) || ww <= 0 || wh <= 0 do return
+	if !sdl.GetWindowSafeArea(win, &rect) do return
+	if rect.w <= 0 || rect.h <= 0 do return
+	// The safe area is in window points; the renderer draws in pixels.
+	sx, sy := fw / f32(ww), fh / f32(wh)
+	return f32(rect.x) * sx, f32(rect.y) * sy, f32(rect.w) * sx, f32(rect.h) * sy
+}
+
+// Debug builds only: which Field, and how many tries. Not part of the game.
+draw_dev_label :: proc(s: ^State, r: ^sdl.Renderer, f: ^world.Field) {
+	scale := max(math.round(min(s.screen.x, s.screen.y) * 0.022 / sdl.DEBUG_TEXT_FONT_CHARACTER_SIZE), 1)
+	str := fmt.ctprintf("%s  try %d%s", f.id, s.attempts + 1, s.phone_mode ? "  phone" : "")
+	sdl.SetRenderScale(r, scale, scale)
+	sdl.SetRenderDrawColorFloat(r, 1, 1, 1, 0.35)
+	sdl.RenderDebugText(r, (s.safe[0] + 8) / scale, (s.safe[1] + 8) / scale, str)
+	sdl.SetRenderScale(r, 1, 1)
+}
