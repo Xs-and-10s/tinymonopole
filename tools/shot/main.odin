@@ -6,7 +6,8 @@ machine with no display, such as CI or a cloud session.
 	odin run tools/shot -- <domain id> <out dir> <W>x<H> <tap times,...> <capture times,...> [lives]
 
 Example: odin run tools/shot -- 1.2 /tmp/shots 393x852 0.5 0.4,1.6,2.4
-Times are seconds after the Domain becomes playable. `lives` starts with
+Times are seconds after the Domain becomes playable; SIM_TAPS=1 takes tap
+times in simulation time instead, like the Domain files' `solution`. `lives` starts with
 that many lives left instead of a full row.
 
 The game's defaults are used (pixelated, 4-point blocks), not
@@ -79,13 +80,17 @@ main :: proc() {
 		if n, ok := strconv.parse_int(os.args[6]); ok do s.lives = n
 	}
 
+	sim_taps := os.get_env("SIM_TAPS", context.temp_allocator) == "1"
 	DT :: f32(1.0 / 60.0)
 	for s.phase == .Entering do game.update(s, DT)
 
 	t: f32 = 0
 	next_tap, next_cap := 0, 0
 	for next_cap < len(caps) && t < 30 {
-		for next_tap < len(taps) && taps[next_tap] <= t {
+		// SIM_TAPS=1: tap times are simulation time (as in the Domain
+		// files' `solution`), which runs slow during a turn line's turn.
+		tap_clock := sim_taps ? s.sim.time : t
+		for next_tap < len(taps) && taps[next_tap] <= tap_clock {
 			game.tap(s)
 			next_tap += 1
 		}

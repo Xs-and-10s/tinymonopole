@@ -236,12 +236,32 @@ stars_init :: proc(s: ^State) {
 draw_stars :: proc(s: ^State, r: ^sdl.Renderer) {
 	short := min(s.screen.x, s.screen.y)
 	t := f32(s.time)
+	// After a Level is cleared the stars streak outward, as if the whole
+	// field is flying past (juice.odin).
+	warp := warp_amount(s)
+	mid := s.screen / 2
+	half_min := max(f32(0.6), pixel_block(s, r) / 2)
 	for st in s.star_list {
 		a := st.alpha * (0.75 + 0.25 * math.sin(t * 1.7 + st.phase))
-		sdl.SetRenderDrawColorFloat(r, 0.85, 0.88, 1, a)
 		// Pixelated, every star is at least one block.
-		half := max(st.size * short, 0.6, pixel_block(s, r) / 2)
-		rect := sdl.FRect{st.pos.x * s.screen.x - half, st.pos.y * s.screen.y - half, half * 2, half * 2}
+		half := max(st.size * short, half_min)
+		p := Vec2{st.pos.x * s.screen.x, st.pos.y * s.screen.y}
+		if warp > 0 {
+			d := p - mid
+			p = mid + d * (1 + 0.35 * warp)
+			// The streak: a run of fading copies back toward the centre.
+			steps := int(2 + 10 * warp)
+			for i in 1 ..= steps {
+				q := p - d * (0.04 * warp * f32(i))
+				k := 1 - f32(i) / f32(steps + 1)
+				sdl.SetRenderDrawColorFloat(r, 0.85, 0.88, 1, a * k * min(1 + warp, 1.6))
+				rect := sdl.FRect{q.x - half, q.y - half, half * 2, half * 2}
+				sdl.RenderFillRect(r, &rect)
+			}
+			a = min(a * (1 + warp), 1)
+		}
+		sdl.SetRenderDrawColorFloat(r, 0.85, 0.88, 1, a)
+		rect := sdl.FRect{p.x - half, p.y - half, half * 2, half * 2}
 		sdl.RenderFillRect(r, &rect)
 	}
 }
@@ -258,6 +278,9 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	update_view(s)
 	v := s.view
 	f := current(s)
+	// Screen shake (juice.odin) moves only what's drawn, never s.view.
+	shake_block: f32 = s.settings.pixel_scope == .scene ? pixel_block(s, r) : 0
+	v.center += shake_offset(s, shake_block)
 
 	sdl.SetRenderDrawBlendMode(r, sdl.BLENDMODE_BLEND)
 	sdl.SetRenderDrawColorFloat(r, GROUND.r, GROUND.g, GROUND.b, 1)
@@ -273,7 +296,9 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	case .Entering:
 		fade = ease(s.phase_time / (s.turning ? TURN_TIME * 0.8 : ENTER_TIME))
 	case .Exiting:
-		fade = 1 - ease((s.phase_time - EXIT_TIME * 0.4) / (EXIT_TIME * 0.6))
+		// The Level-complete moment holds the Domain a while longer.
+		out := exit_time(s) > EXIT_TIME ? f32(0.6) : EXIT_TIME * 0.6
+		fade = 1 - ease((s.phase_time - (exit_time(s) - out)) / out)
 	case .Dying:
 		// Losing the last life goes fully dark: you're leaving this Domain.
 		dim: f32 = s.lost_life ? 0.95 : 0.5
@@ -325,9 +350,13 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 		draw_body(s, r, v, b, fade)
 	}
 	draw_pops(s, r, v)
+	draw_gate_flash(s, r, v)
+	draw_particles(s, r, v, false)
 	draw_trail(s, r, v, fade)
 	draw_orb(s, r, v)
 	if clipped do sdl.SetRenderClipRect(r, nil)
+	draw_particles(s, r, View{scale = 1}, true)
+	draw_clear(s, r)
 	if pixel_scene do pixel_end(s, r)
 	box_min_half_px = 0
 	draw_lives(s, r)
@@ -654,10 +683,12 @@ draw_trail :: proc(s: ^State, r: ^sdl.Renderer, v: View, fade: f32) {
 	}
 }
 
-draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
-	pos := s.sim.pos
-	size: f32 = 1
-	alpha: f32 = 1
+// Where the orb is drawn, how big (1 = its real size) and how opaque: its
+// real position in play, animated by the flow otherwise.
+orb_pose :: proc(s: ^State) -> (pos: Vec2, size, alpha: f32) {
+	pos = s.sim.pos
+	size = 1
+	alpha = 1
 	switch s.phase {
 	case .Entering:
 		k := s.phase_time / (s.turning ? TURN_TIME : ENTER_TIME)
@@ -688,6 +719,11 @@ draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 		size = 1 - 0.9 * k
 		alpha = 1 - k * 0.6
 	}
+	return
+}
+
+draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
+	pos, size, alpha := orb_pose(s)
 	if alpha <= 0.01 do return
 
 	charge := s.sim.charge

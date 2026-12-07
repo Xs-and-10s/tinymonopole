@@ -703,6 +703,37 @@ the game and the player's own music keeps playing.
 `odin run tools/audio_preview -- out_dir` renders Level 1 and a few deaths
 to WAV with no device, and prints when each sound starts.
 
+## Juice
+
+Started 2026-12-07 (`src/game/juice.odin`). Every effect lands on a sound
+from the table above, at the same simulation step, so you see and hear it
+together. **(provisional: all amounts, pending Mark's playtest)**
+
+| Moment                     | What you see                                                         |
+|----------------------------|----------------------------------------------------------------------|
+| Domain starts or restarts  | Motes in the orb's colour gather into it as it fades in              |
+| Tap                        | The orb sheds a few specks of the colour it just left (plus the existing ring) |
+| Hard bounce                | Sparks off the surface (white off walls, the body's colour off charged things); hits over 3.5 units/s also shake the screen a little |
+| Flipper kick               | Sparks in the flipper's colour and a shake, both bigger nearer the tip |
+| Into an exit gate          | A short freeze (hit-stop, 0.05 s), the gate flashes white, sparks in its colour and white, a small shake |
+| Into a black hole          | Freeze (0.08 s) and a shake; the orb sheds specks that are pulled in as it spirals; when it's swallowed (on the sound's thump) the hole spits a burst of specks and the screen shakes again, harder on your last life |
+| Off an open edge           | Freeze, shake, and debris thrown back along the gap                   |
+| Level complete (1.11's gate) | Longer freeze (0.12 s), a white screen flash, two shockwave rings (orange, then blue) across the screen, sparks in both colours that fly on over the next Domain, the stars streak outward, and the Domain holds for 1.2 s (the length of the fanfare) before it fades |
+
+- **Tap timing is untouched.** The simulation never sees any of this.
+  Hit-stop only happens when play in a Domain has ended (a gate, a hole,
+  an edge), never on bounces or kicks, where it would shift the timed taps
+  of 1.4, 1.9, 1.10 and 1.11. Particles run on the game's clock, so they
+  slow down with the turn line's slow-mo.
+- **Readable at pixel 4.** Particles are at least one block. Shake moves the
+  picture in whole blocks, so it stays crisp, and it never moves the life
+  dots.
+- Playtest knobs in `playtest.json5`: `juice` (all of it on or off, to
+  compare), `shake` and `particles` (0 to 2, 1 is the tuned amount),
+  `hit_stop` and `flash` (on or off).
+- `SIM_TAPS=1 odin run tools/shot -- ...` takes tap times in simulation
+  time, like a Domain's `solution`, so frames of 1.8 and 1.11 line up.
+
 ## Not in the slice yet
 
 Haptics, a menu, saving progress, Android build glue (the code is
