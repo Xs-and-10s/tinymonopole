@@ -125,3 +125,24 @@ level_start_is_numeric :: proc(t: ^testing.T) {
 	start_at(t, s, "1.6")
 	testing.expect_value(t, s.lib.domains[game.level_start(s, "1.6")].id, "1.1")
 }
+
+// The title screen holds the Domain still; the first tap only dismisses it
+// (no flip), and once it has faded out play goes on as usual.
+@(test)
+title_tap_dismisses_without_flipping :: proc(t: ^testing.T) {
+	settings := game.DEFAULT_SETTINGS
+	settings.title = true
+	s := new(game.State, context.temp_allocator)
+	testing.expect(t, game.init(s, settings), "game.init failed")
+	testing.expect_value(t, game.current(s).id, "1.1")
+	for _ in 0 ..< 120 do game.update(s, DT)
+	testing.expect(t, s.title.on, "title should be up")
+	testing.expect_value(t, s.sim.time, 0) // held still
+	charge := s.sim.charge
+	game.tap(s)
+	for _ in 0 ..< 60 do game.update(s, DT)
+	testing.expect(t, !s.title.on, "title should be gone")
+	testing.expect_value(t, s.sim.charge, charge)
+	// Then 1.1 plays as usual from its start.
+	testing.expect_value(t, play(s, {0.5}), game.Phase.Exiting)
+}

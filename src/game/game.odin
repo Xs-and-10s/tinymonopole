@@ -118,7 +118,7 @@ State :: struct {
 	using stars: Stars,
 	using juice: Juice,
 
-	title:    Title, // title screen candidates (title.odin); off in the game for now
+	title:    Title, // the title screen (title.odin)
 	settings: Settings,
 	pixel:    Pixel_Target, // the low-res texture for the pixelated look
 
@@ -139,6 +139,7 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS) -> bool {
 	}
 	enter_domain(s, start, false)
 	refill_lives(s)
+	if s.settings.title do title_begin(s)
 	return true
 }
 
@@ -243,6 +244,7 @@ is_level_start :: proc(s: ^State, index: int) -> bool {
 
 // A tap anywhere: flips the orb's polarity on the next simulation step.
 tap :: proc(s: ^State) {
+	if title_tap(s) do return // the first tap only dismisses the title
 	if s.phase == .Playing do s.pending_taps += 1
 }
 
@@ -258,6 +260,12 @@ update :: proc(s: ^State, dt: f32) {
 		} else {
 			log.error("reload failed; fix the Domain file and save again")
 		}
+	}
+
+	// The title holds the Domain still (it may still fade in behind it).
+	if title_update(s) {
+		if s.phase == .Entering do s.phase_time += dt
+		return
 	}
 
 	if juice_update(s, dt) do return // hit-stop: hold still

@@ -39,4 +39,8 @@
   particles: 1,
   hit_stop: true,
   flash: true,
+
+  // The title screen on launch (TINY MONOPOLE along Domain 1.1, TAP TO
+  // START). The first tap only dismisses it. false starts straight in play.
+  title: true,
 }
