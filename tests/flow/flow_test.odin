@@ -197,3 +197,104 @@ end_card_time_format :: proc(t: ^testing.T) {
 	testing.expect_value(t, game.format_time(247.9, buf[:]), "4:07")
 	testing.expect_value(t, game.format_time(600, buf[:]), "10:00")
 }
+
+// Haptics (haptics.odin): 1.7's flipper kick buzzes, firmly; 1.2's slingshot
+// past the black hole rumbles, faintly (below the lightest bounce); and the
+// knobs turn them off.
+@(test)
+haptics_on_kicks_and_near_holes :: proc(t: ^testing.T) {
+	run :: proc(t: ^testing.T, id: string, settings: game.Settings) -> (taps: int, hardest, rumble: f32) {
+		s := new(game.State, context.temp_allocator)
+		testing.expect(t, game.init(s, settings), "game.init failed")
+		game.enter_domain(s, game.domain_index(&s.lib, id), false)
+		for s.phase == .Entering do game.update(s, DT)
+		f := game.current(s)
+		next := 0
+		for s.phase == .Playing && s.sim.time < 20 {
+			for next < len(f.solution) && f.solution[next] <= s.sim.time {
+				game.tap(s)
+				next += 1
+			}
+			game.update(s, DT)
+			rumble = max(rumble, game.haptic_rumble(s))
+			for h in game.take_haptics(s) {
+				taps += 1
+				hardest = max(hardest, h.intensity)
+			}
+		}
+		return
+	}
+	on := game.DEFAULT_SETTINGS
+	taps, hardest, _ := run(t, "1.7", on)
+	testing.expect(t, taps > 0 && hardest >= 0.6, "1.7's kick should buzz")
+	_, _, rumble := run(t, "1.2", on)
+	testing.expectf(t, rumble > 0.05 && rumble < 0.25, "1.2's slingshot rumble %v", rumble)
+
+	off := on
+	off.haptics = false
+	taps, _, rumble = run(t, "1.7", off)
+	testing.expect_value(t, taps, 0)
+	testing.expect_value(t, rumble, 0)
+	quiet := on
+	quiet.rumble_strength = 0
+	_, _, rumble = run(t, "1.2", quiet)
+	testing.expect_value(t, rumble, 0)
+}
+
+// Death haptics (haptics.odin): into a hole, a rumble that builds and then a
+// thump; off an edge, one sharp hit and no rumble; on the last life, a long
+// rumble after either that fades out.
+@(test)
+haptics_on_deaths :: proc(t: ^testing.T) {
+	Felt :: struct {
+		spiral_start, spiral_peak, hit, game_over: f32,
+		game_over_frames: int,
+	}
+	die :: proc(s: ^game.State, taps: []f32) -> (f: Felt) {
+		for s.phase == .Entering do game.update(s, DT)
+		next := 0
+		for s.phase == .Playing && s.sim.time < 20 {
+			for next < len(taps) && taps[next] <= s.sim.time {
+				game.tap(s)
+				next += 1
+			}
+			game.update(s, DT)
+			// Only what comes with the death counts, not the bounces before.
+			hs := game.take_haptics(s)
+			if s.phase == .Dying do for h in hs do f.hit = max(f.hit, h.intensity)
+		}
+		for i in 0 ..< 240 {
+			game.update(s, DT)
+			r := game.haptic_rumble(s)
+			if s.phase == .Dying && !s.collapsed && f.spiral_start == 0 do f.spiral_start = r
+			if s.phase == .Dying && !s.collapsed do f.spiral_peak = max(f.spiral_peak, r)
+			if s.phase != .Dying && r > 0 {
+				f.game_over = max(f.game_over, r)
+				f.game_over_frames += 1
+			}
+			for h in game.take_haptics(s) do f.hit = max(f.hit, h.intensity)
+			_ = i
+		}
+		return
+	}
+	s := new(game.State, context.temp_allocator)
+	start_at(t, s, "1.4")
+	hole := die(s, {0.5})
+	testing.expectf(t, hole.spiral_start > 0.2 && hole.spiral_peak > hole.spiral_start, "spiral %v", hole)
+	testing.expectf(t, hole.hit >= 0.95, "thump %v", hole.hit)
+	testing.expect_value(t, hole.game_over_frames, 0) // lives left: no game over
+
+	// The last life, into the hole: the game-over rumble follows.
+	s.lives = 1
+	last := die(s, {0.5})
+	testing.expectf(t, last.game_over > 0.4 && last.game_over_frames > 30, "game over %v", last)
+
+	// Off an open edge (1.9's failing taps): a sharp hit, no spiral.
+	s2 := new(game.State, context.temp_allocator)
+	start_at(t, s2, "1.9")
+	f := game.current(s2)
+	if len(f.fails) == 0 do return
+	drop := die(s2, f.fails[0])
+	testing.expect(t, s2.fell_out, "1.9's fail should be off an edge")
+	testing.expectf(t, drop.hit >= 0.9 && drop.spiral_peak == 0, "drop %v", drop)
+}

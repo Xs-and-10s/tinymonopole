@@ -775,9 +775,33 @@ like the title, along the Domain (`src/game/end_card.odin`):
   `END_CARD=1 odin run tools/title_shot -- ...` renders it with sample stats.
 - No best time yet: that needs saving progress, which isn't in the slice.
 
+## Haptics
+
+Started 2026-12-07 (`src/game/haptics.odin`; iOS side `ios/haptics.m`, Core
+Haptics, since SDL3 has no phone haptics on iOS). Mark's first playtest (2026-12-07): about 22% stronger
+than first tuned, as below.
+
+| Moment | What you feel |
+|---|---|
+| Bounce off a wall | A crisp tick, as hard as the hit (intensity 0.25 to 0.97, same threshold and loudness as the tick sound), at most one per 0.05 s so rolling along a wall doesn't hum |
+| Bounce off something charged | A softer, duller tap (0.37 to 0.97) |
+| Flipper kick | A firm tap, 0.75 to 1, harder nearer the tip |
+| Close pass by a black hole (Mark, 2026-12-07) | A faint, low continuous rumble that follows the audio rush (closeness times speed), weighted again by closeness so only close passes count: peaks about 0.19 on 1.2's slingshot, 0.14 on 1.3 and 1.7, barely there elsewhere. Always below the lightest bounce tap |
+| Into a black hole (Mark, 2026-12-07) | A low rumble that builds from 0.25 to 0.6 as the orb spirals in, then a full-strength dull thump when it's swallowed (on the sound's thump and the burst) |
+| Off an open edge | One sharp, firm hit (0.95), then nothing: a drop, where the hole is a pull |
+| Losing your last life | After the thump or the drop, the longest and heaviest: a low rumble from 0.75 fading out over 1.4 s as the screen goes dark and play turns back to the checkpoint or 1.1 |
+
+- Like the rest of the juice, haptics never touch the simulation.
+- Knobs in `playtest.json5`: `haptics` (on/off), `haptic_strength` (0 to 2,
+  deaths included), `rumble_strength` (0 to 2, the near-a-black-hole rumble
+  alone).
+- `odin run tools/haptics_report` prints, per Domain's solution, how many
+  taps, the hardest, and the rumble's peak, without a phone.
+- Haptics play with the ringer switch on silent. iPads have none.
+
 ## Not in the slice yet
 
-Haptics, a menu, saving progress, Android build glue (the code is
+A menu, saving progress, Android build glue (the code is
 kept portable; see README), accelerometer-based landscape side.
 
 ## Open questions for Mark

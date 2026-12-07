@@ -125,6 +125,11 @@ State :: struct {
 
 	sfx:       [16]Sfx, // sounds asked for this frame; the audio mixer drains them
 	sfx_count: int,
+
+	haptics:      [8]Haptic, // buzzes asked for this frame; the app drains them (haptics.odin)
+	haptic_count: int,
+	last_bounce_haptic: f64,
+	game_over_at: f64, // when the game-over rumble starts (0 = none)
 }
 
 // The app passes load_settings() (playtest.json5); tests and tools get the
@@ -308,6 +313,7 @@ update :: proc(s: ^State, dt: f32) {
 				if k := s.sim.kicked; k >= 0 {
 					reach := world.flipper_reach(current(s).bodies[k], s.sim.pos)
 					play_sfx(s, .Kick, 0.5 + 0.5 * reach)
+					haptic_kick(s, reach)
 					juice_kick(s, current(s).bodies[k], reach)
 				}
 			}
@@ -347,6 +353,7 @@ update :: proc(s: ^State, dt: f32) {
 				s.death_vel = s.sim.vel
 				s.lost_life = s.lives <= 1
 				play_sfx(s, s.fell_out ? .Fall : .Lose)
+				if s.fell_out do haptic_drop(s)
 				if s.lost_life do play_sfx(s, .Last_Life, 0.9, delay = 0.55)
 				s.phase = .Dying
 				s.phase_time = 0
@@ -374,7 +381,10 @@ update :: proc(s: ^State, dt: f32) {
 		}
 
 	case .Dying:
-		if !s.fell_out && !s.collapsed && s.phase_time >= DIE_TIME * 0.7 do juice_collapse(s)
+		if !s.fell_out && !s.collapsed && s.phase_time >= DIE_TIME * 0.7 {
+			juice_collapse(s)
+			haptic_swallowed(s)
+		}
 		if s.phase_time >= DIE_TIME do lose_life(s)
 	}
 }
@@ -388,6 +398,7 @@ bounce_sound :: proc(s: ^State) {
 		b := current(s).bodies[i]
 		charged = b.charge != .neutral && b.kind == .pole
 	}
+	haptic_bounce(s, loud, charged)
 	if charged {
 		play_sfx(s, .Boing, gain, 0.9 + 0.2 * loud)
 	} else {

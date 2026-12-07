@@ -40,6 +40,9 @@ Settings :: struct {
 	flash:        bool, // the screen flash when you clear a Level
 	title:        bool, // the title screen on launch (title.odin)
 	end_card:     bool, // the end card after a Level's last gate (end_card.odin)
+	haptics:         bool, // taps in the hand on bounces and kicks (haptics.odin)
+	haptic_strength: f32,  // 0 (none) to 2; 1 is the tuned amount
+	rumble_strength: f32,  // the black hole rumble, 0 (none) to 2
 }
 
 DEFAULT_SETTINGS :: Settings {
@@ -56,6 +59,9 @@ DEFAULT_SETTINGS :: Settings {
 	flash        = true,
 	title        = false, // tests and tools start in play; playtest.json5 turns it on
 	end_card     = true,
+	haptics         = true,
+	haptic_strength = 1,
+	rumble_strength = 1,
 }
 
 // The file over the defaults, then the defines over the file. A file that
@@ -76,6 +82,8 @@ load_settings :: proc() -> Settings {
 	st.sfx_volume = clamp(st.sfx_volume, 0, 1)
 	st.shake = clamp(st.shake, 0, 2)
 	st.particles = clamp(st.particles, 0, 2)
+	st.haptic_strength = clamp(st.haptic_strength, 0, 2)
+	st.rumble_strength = clamp(st.rumble_strength, 0, 2)
 	log.infof("playtest settings: %v", st)
 	return st
 }

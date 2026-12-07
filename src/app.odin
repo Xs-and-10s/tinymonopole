@@ -102,6 +102,8 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 		log.warnf("no audio: %s", sdl.GetError()) // play on in silence
 	}
 
+	haptics_init()
+
 	app.last_ticks = sdl.GetTicksNS()
 	log.info("Tiny Monopole started")
 	return .CONTINUE
@@ -121,6 +123,7 @@ app_iterate :: proc "c" (appstate: rawptr) -> sdl.AppResult {
 	game.update(&app.game, f32(dt))
 	update_audio_latency(app, now)
 	game.audio_pump(&app.audio, &app.game)
+	haptics_pump(&app.game)
 	when !IS_MOBILE {
 		follow_domain_orientation(app)
 	}
@@ -180,10 +183,12 @@ app_event :: proc "c" (appstate: rawptr, event: ^sdl.Event) -> sdl.AppResult {
 	case .WILL_ENTER_BACKGROUND:
 		app.paused = true
 		game.audio_pause(&app.audio, true)
+		haptics_pause(true)
 		log.info("background")
 	case .DID_ENTER_FOREGROUND:
 		app.paused = false
 		game.audio_pause(&app.audio, false)
+		haptics_pause(false)
 		app.last_ticks = sdl.GetTicksNS()
 		log.info("foreground")
 	case .LOW_MEMORY:

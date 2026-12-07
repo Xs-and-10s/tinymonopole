@@ -19,6 +19,7 @@ targets:
     platform: iOS
     sources:
       - path: main.c
+      - path: haptics.m                   # Core Haptics (src/haptics.odin)
 
     preBuildScripts:
       - name: Build Odin library
@@ -30,6 +31,7 @@ targets:
       - framework: ../vendor/SDL3.xcframework
         embed: true
         codeSign: true
+      - sdk: CoreHaptics.framework
 
     info:
       path: Info.plist                    # generated from the properties below
@@ -53,6 +55,7 @@ targets:
         # Link the Odin library the pre-build script just made.
         LIBRARY_SEARCH_PATHS: "$(SRCROOT)/../build/ios/$(PLATFORM_NAME)"
         OTHER_LDFLAGS: "-ltinymonopole"
+        CLANG_ENABLE_OBJC_ARC: "YES"         # ios/haptics.m
         # The pre-build script writes to ../build, outside the sandbox.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         # One arch per platform keeps the Odin build simple.
