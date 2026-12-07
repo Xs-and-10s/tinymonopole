@@ -16,7 +16,7 @@
     // loop around it instead of landing on it
     { kind: "pole", charge: "neg", at: [4.75, 9.9], radius: 0.9, strength: 150, range: 8 },
     // the way out: positive, so pass through it blue
-    { kind: "gate", charge: "pos", a: [2.5, 0], b: [7, 0] },
+    { kind: "gate", charge: "pos", a: [2.5, 0], b: [7, 0], next: "1.7" },
   ],
   solution: [0.5, 1.5],
   window: [0.6, 1.4], // the first lap; every later lap has its own window

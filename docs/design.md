@@ -40,6 +40,8 @@ The colours carry the rules, so they must read instantly.
 | Pole         | disc in its charge's colour (bumpers small, big poles larger) | pushes or pulls like any charge        |
 | Black hole   | black disc, pale violet rim, specks spiralling in            | pulls you in whatever your charge     |
 | Rail         | faint bed with two lanes of drifting chevrons, orange and blue | fires each colour the way its chevrons point |
+| Flipper      | tapered lip in its charge's colour, white hinge pin at the thick end | opposite: rolls you to its tip; same: swings and kicks you off |
+| Turn line    | faint dashed neutral line, drifting                         | cross it and the screen turns          |
 | Ground       | near-black slate floor with tiny twinkling stars             | nothing                               |
 
 - The orb is drawn in its current polarity's colour, with a tight bright
@@ -100,7 +102,14 @@ instant, identical on iOS, Android and desktop, and needs no input mapping
 **(provisional: one fixed direction; reading the accelerometer to pick the
 side the player is holding is a later improvement)**
 
-A mid-Domain orientation change is sketched below (Domain 1.8) but not built.
+**Turning mid-Domain.** A Domain can show only part of itself at a time:
+its `region`, whose edges are the solid walls and whose shape sets the
+orientation. A **turn line** switches the region when the orb crosses it
+(one way, once per attempt), and the view swings round to the new region
+over 0.9 s while the game runs at 30% speed, so the player can turn the
+phone. Taps still work during it. Outside the region nothing is drawn,
+except during the turn, when you see the new part come round. Dying after a
+turn swings the view back to the start. Domain 1.8 uses this.
 
 ## Force model
 
@@ -145,6 +154,19 @@ constant rather than fading, so every unit of rail adds speed; a 12-unit
 rail takes you from rest to the speed cap. Outside the bed it does nothing,
 and the bed itself is not solid: rails are lined with ordinary neutral
 walls.
+
+**Flippers.** A flipper is a short charged segment from its hinge (`a`) to
+its tip (`b`), solid, with a wall-like field (strength 30, range 2.5).
+While you're its opposite colour and resting on it, it **rolls you to its
+tip** at a steady 3 units/s and stops you there: contact friction drags you
+toward that rolling speed instead of toward rest, like a conveyor belt,
+slowing to zero over the last 0.4 units, so you settle exactly at the tip
+and stay however long you wait. Flip to its colour while on it and it
+**swings**: you're kicked straight off its surface at up to 17 units/s,
+scaled by how far along it you are (full at the tip, nothing at the hinge;
+never less than the usual 6 units/s release kick). The swing is drawn (the
+lip snaps up 26° and falls back) but physically the flipper doesn't move;
+the kick is the swing.
 
 **Clamps and feel.**
 
@@ -271,21 +293,38 @@ Teaches: orbits and escape timing. The sketch had a positive pole and a
 negative orb; the colours are swapped because 1.5 delivers you blue.
 Orbits work at the normal drag, so no per-Domain physics change was needed.
 
-### Sketches (not built)
+**1.7 "Flippers" (landscape).** *New: flipper.* You arrive on the left
+edge through 1.6's positive gate, blue. A blue flipper is hinged in the
+bottom right corner, its tip toward the middle; a black hole sits above
+the middle, and the exit is a positive gate on the left half of the top
+edge. The first tap turns you orange and the gate fires you right: the
+hole bends you up, you bounce off the top and right walls, and the flipper
+catches you and rolls you down to its tip, where you stay. Tap again and
+you're blue: the flipper swings and kicks you up, past the hole's right
+side, which slings you round into the gate. Kick too early, near the
+hinge, and the kick is too weak: you drift back to the gate you came in by
+to start again. Tap in mid-air on the way over and the hole takes you. The
+second tap works from about the flipper's middle onward, and any time once
+you're at the tip (tests check 3.6 s to 30 s after the first tap). Teaches:
+flippers, and waiting for the tip. The sketch had a flipper low on each
+side; one was enough, and the space between them only added ways to get
+lost.
 
-New body kinds these need are marked *new*.
-
-**1.7 "Flippers" (landscape).** *New: flipper*, a short charged lip on a
-hinge, low on each side, pinball style. Same charge as you and it kicks you
-up its angle; opposite and you cling and roll down to its tip. Combine:
-cling, roll to the tip, flip to be kicked up past a black hole's slingshot
-into the gate.
-
-**1.8 "Turnabout" (portrait, then landscape).** The finale combines a rail,
-an orbit and a black hole, and turns the screen mid-Domain: *new: turn
-trigger*, a line that when crossed rotates the Domain (the same quarter-turn
-animation, with a brief slow-motion so the player can turn the phone). The
-exit gate leads to Level 2.
+**1.8 "Turnabout" (portrait, then landscape).** *New: turn line.* The end
+of Level 1 combines a rail, an orbit and a black hole, and turns the
+screen part way through. The Domain is an L: a portrait column, then a
+landscape strip along the bottom. You arrive on the right edge through
+1.7's positive gate, blue, pinned in a short rail. The first tap turns you
+orange and the rail fires you left, past a big blue pole that swings you
+into an orbit (as in 1.6). Tap again as you come round the bottom and the
+pole throws you right, across a dashed line: the screen turns (in slow
+motion, so you can turn the phone), the strip opens out sideways, and the
+gate at its far end pulls you in. Tap at the wrong point and you're thrown
+back to the gate you came in by, or into the black hole in the bottom left
+corner (which also catches you if the orbit decays onto the pole). The
+first lap's window is 0.75 to 1.15 s after the launch; the second lap has
+one too. The exit leads to Level 2, which doesn't exist yet, so for now
+play goes back to the start.
 
 ## Not in the slice yet
 
