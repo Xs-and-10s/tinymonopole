@@ -1,0 +1,55 @@
+// Domain 1.11: "Horizon", the last Domain of Level 1. Everything comes
+// together, and the turn closes it.
+//
+// You come out of 1.10's gate blue, high on the right, pinned in a short
+// rail as in 1.8. Tap: orange, the rail fires you left, the corner wall
+// drops you down the left side (open for part of its height) and the blue
+// flipper catches you and rolls you to its tip. Tap at the tip, any time:
+// blue, the flipper kicks you up and right, the wall under the rail bounces
+// you straight down, you cross the turn line and the screen turns to the
+// landscape strip along the bottom, where a slanted wall sends you right
+// toward the negative exit. The strip is open above and below, with an
+// orange pole over the gap. Tap as you pass the pole, 2.0 to 2.2 s after
+// the kick: orange, so its pull up and its push down cancel and the exit
+// pulls you in. Stay blue and the pole pulls you out the top; swap early
+// and it pushes you out the bottom. (Times are simulation time: the slow
+// motion of the turn adds about 0.6 s on the clock.)
+{
+  id: "1.11",
+  orientation: "portrait",
+  // a 9.5 wide column, then past the turn line a landscape strip along
+  // the bottom
+  size: [20, 20],
+  region: [0, 0, 9.5, 20],
+  start: { at: [8.95, 1.8], charge: "neg" },
+  bodies: [
+    // 1.10's exit gate, now behind you (right edge, top)
+    { kind: "gate", role: "entry", charge: "pos", a: [9.5, 0.2], b: [9.5, 3.4] },
+    // fires positive left (a to b), negative back into the gate
+    { kind: "rail", charge: "pos", a: [9.5, 1.8], b: [5.5, 1.8], radius: 1 },
+    { kind: "wall", a: [5.5, 3], b: [9.42, 3] },
+    // the corner wall drops you down the left side
+    { kind: "wall", a: [0, 3.5], b: [3.5, 0] },
+    { kind: "void", a: [0, 5], b: [0, 10] },
+    { kind: "flipper", charge: "neg", a: [0, 15], b: [2.2, 16] },
+    // bounces the kick straight down, across the turn line
+    { kind: "wall", a: [5.5, 5.17], b: [9.5, 6.05] },
+    { kind: "turn", a: [4.5, 12.5], b: [9.5, 12.5], region: [0, 10.5, 20, 9.5] },
+    // the strip: sends you right, open above and below, with the pole over it
+    { kind: "wall", a: [5.2, 14.38], b: [10.2, 18.86] },
+    { kind: "void", a: [11.5, 10.5], b: [18, 10.5] },
+    { kind: "void", a: [11.5, 20], b: [18, 20] },
+    { kind: "pole", charge: "pos", at: [13.5, 13.5], strength: 80, range: 4.5 },
+    // the way out: negative, so pass through it orange
+    { kind: "gate", charge: "neg", a: [20, 15.5], b: [20, 19], range: 3 },
+  ],
+  solution: [0.5, 5, 7.1],
+  // The kick is untimed (once you're at the tip); the last tap works 2.0
+  // to 2.2 s after it.
+  windows: [[0, 0], [0, 0], [2.0, 2.2]],
+  fails: [
+    [0.5, 5],       // stay blue: the pole pulls you out the top
+    [0.5, 5, 6.5],  // swap too early: pushed out the bottom
+    [0.5, 5, 7.6],  // swap too late: already pulled out the top
+  ],
+}

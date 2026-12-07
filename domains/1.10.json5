@@ -34,7 +34,7 @@
     { kind: "wall", a: [0, 5.54], b: [2.62, 9.5] },
     { kind: "rail", charge: "pos", a: [1.29, 7.93], b: [1.68, 2.26], radius: 1.23 },
     // the way out: positive, so pass through it blue
-    { kind: "gate", charge: "pos", a: [0.2, 0], b: [3.4, 0], range: 3.25 },
+    { kind: "gate", charge: "pos", a: [0.2, 0], b: [3.4, 0], range: 3.25, next: "1.11" },
   ],
   solution: [0.5, 1.72, 1.97],
   // The second tap works 1.12 to 1.33 s after the first (the third keeping
