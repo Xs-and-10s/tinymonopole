@@ -39,6 +39,7 @@ Settings :: struct {
 	hit_stop:     bool, // the short freeze when you leave a Domain
 	flash:        bool, // the screen flash when you clear a Level
 	title:        bool, // the title screen on launch (title.odin)
+	end_card:     bool, // the end card after a Level's last gate (end_card.odin)
 }
 
 DEFAULT_SETTINGS :: Settings {
@@ -54,6 +55,7 @@ DEFAULT_SETTINGS :: Settings {
 	hit_stop     = true,
 	flash        = true,
 	title        = false, // tests and tools start in play; playtest.json5 turns it on
+	end_card     = true,
 }
 
 // The file over the defaults, then the defines over the file. A file that
