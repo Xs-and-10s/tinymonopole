@@ -51,7 +51,9 @@
 
   // Haptics: a tap in your hand when the orb hits something, as hard as the
   // hit (crisp off walls, softer off charged things), and a firm one on a
-  // flipper's kick, firmer nearer the tip. haptic_strength scales them from
+  // flipper's kick, firmer nearer the tip. Deaths too: a building rumble and
+  // a thump into a black hole, a sharp drop off an open edge, and a long
+  // fading rumble when you lose your last life. haptic_strength scales them from
   // 0 (none) to 2; 1 is the tuned amount. iPhone only (iPads have no
   // haptics). They play with the ringer switch on silent too.
   haptics: true,

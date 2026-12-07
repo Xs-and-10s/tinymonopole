@@ -787,10 +787,14 @@ than first tuned, as below.
 | Bounce off something charged | A softer, duller tap (0.37 to 0.97) |
 | Flipper kick | A firm tap, 0.75 to 1, harder nearer the tip |
 | Close pass by a black hole (Mark, 2026-12-07) | A faint, low continuous rumble that follows the audio rush (closeness times speed), weighted again by closeness so only close passes count: peaks about 0.19 on 1.2's slingshot, 0.14 on 1.3 and 1.7, barely there elsewhere. Always below the lightest bounce tap |
+| Into a black hole (Mark, 2026-12-07) | A low rumble that builds from 0.25 to 0.6 as the orb spirals in, then a full-strength dull thump when it's swallowed (on the sound's thump and the burst) |
+| Off an open edge | One sharp, firm hit (0.95), then nothing: a drop, where the hole is a pull |
+| Losing your last life | After the thump or the drop, the longest and heaviest: a low rumble from 0.75 fading out over 1.4 s as the screen goes dark and play turns back to the checkpoint or 1.1 |
 
 - Like the rest of the juice, haptics never touch the simulation.
-- Knobs in `playtest.json5`: `haptics` (on/off), `haptic_strength` (0 to 2),
-  `rumble_strength` (0 to 2, the black hole rumble alone).
+- Knobs in `playtest.json5`: `haptics` (on/off), `haptic_strength` (0 to 2,
+  deaths included), `rumble_strength` (0 to 2, the near-a-black-hole rumble
+  alone).
 - `odin run tools/haptics_report` prints, per Domain's solution, how many
   taps, the hardest, and the rumble's peak, without a phone.
 - Haptics play with the ringer switch on silent. iPads have none.

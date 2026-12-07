@@ -88,9 +88,9 @@ void tm_haptic(float intensity, float sharpness) {
 
 // The black hole rumble: one continuous event, looped, whose strength is
 // steered every frame with a dynamic parameter. 0 stops it. The event's own
-// intensity is the most the rumble can reach (the game asks for 0.4 at
-// rumble_strength 2).
-#define RUMBLE_BASE 0.4f
+// intensity is the most the rumble can reach: the game's death rumbles go
+// up to full.
+#define RUMBLE_BASE 1.0f
 
 void tm_haptic_rumble(float intensity, float sharpness) {
     if (engine == nil) return;

@@ -14,9 +14,14 @@ continuous buzz, not a click, that follows the audio rush (closeness times
 speed), squared again by closeness so only close passes such as 1.2's
 slingshot are felt. At full it stays below the lightest bounce tap.
 
+Deaths have their own (see haptic_swallowed below): a building rumble and
+a thump into a black hole, a sharp drop off an open edge, and a long fading
+rumble when you lose your last life.
+
 Knobs (playtest.json5): `haptics` on or off, `haptic_strength` 0 to 2
-(1 is the tuned amount; intensity tops out at 1 either way), and
-`rumble_strength` 0 to 2 for the black hole rumble on its own.
+(1 is the tuned amount; intensity tops out at 1 either way; deaths
+included), and `rumble_strength` 0 to 2 for the near-a-black-hole rumble
+on its own.
 */
 package game
 
@@ -63,17 +68,62 @@ take_haptics :: proc(s: ^State) -> []Haptic {
 	return s.haptics[:n]
 }
 
-// The black hole rumble: how hard, 0..1, at full closeness and speed.
-// The lightest bounce tap is 0.25. (All raised about 22% after Mark's
-// first playtest, 2026-12-07.)
+// The near-a-black-hole rumble: how hard, 0..1, at full closeness and
+// speed. The lightest bounce tap is 0.25. (All raised about 22% after
+// Mark's first playtest, 2026-12-07.)
 RUMBLE_HAPTIC_MAX :: 0.2
 // Below this much of the signal there's no rumble at all.
 RUMBLE_HAPTIC_FLOOR :: 0.12
-RUMBLE_SHARPNESS :: 0.1 // low and soft
+RUMBLE_SHARPNESS :: 0.1 // low and soft; every continuous rumble uses it
 
-// The rumble this frame, 0..1 (0 off). From the same signal as the audio rush.
+// Deaths (Mark, 2026-12-07). Into a black hole: a rumble that builds as the
+// orb spirals in, ending in a hard, dull thump when it's swallowed. Off an
+// open edge: one sharp hit, then nothing (a drop, not a pull). Losing your
+// last life: after that, the longest and heaviest, a low rumble that fades
+// as the screen goes dark. All under haptic_strength.
+SPIRAL_RUMBLE_FROM :: 0.25
+SPIRAL_RUMBLE_TO   :: 0.6
+GAME_OVER_RUMBLE   :: 0.75 // at its start
+GAME_OVER_TIME     :: 1.4  // seconds to fade out
+GAME_OVER_AFTER_DROP :: 0.12 // seconds after a fall's hit that it starts
+
+// Swallowed: the thump (on the hit-stop and the sound's thump).
+haptic_swallowed :: proc(s: ^State) {
+	haptic(s, 1, 0.3)
+	if s.lost_life do s.game_over_at = s.time
+}
+
+// Off an open edge.
+haptic_drop :: proc(s: ^State) {
+	haptic(s, 0.95, 0.75)
+	if s.lost_life do s.game_over_at = s.time + GAME_OVER_AFTER_DROP
+}
+
+// The continuous rumble this frame, 0..1 (0 off): the death rumbles, else
+// the one near a black hole. The app sends it every frame.
 haptic_rumble :: proc(s: ^State) -> f32 {
-	if !s.settings.haptics || s.settings.rumble_strength <= 0 do return 0
+	if !s.settings.haptics do return 0
+	level: f32 = 0
+	hs := s.settings.haptic_strength
+
+	// The spiral into a hole, until it's swallowed.
+	if s.phase == .Dying && !s.fell_out && !s.collapsed {
+		k := clamp(s.phase_time / (DIE_TIME * 0.7), 0, 1)
+		level = max(level, (SPIRAL_RUMBLE_FROM + (SPIRAL_RUMBLE_TO - SPIRAL_RUMBLE_FROM) * k * k) * hs)
+	}
+	// Game over.
+	if s.game_over_at > 0 && s.time >= s.game_over_at {
+		k := f32(s.time - s.game_over_at) / GAME_OVER_TIME
+		if k < 1 {
+			level = max(level, GAME_OVER_RUMBLE * (1 - k) * (1 - k) * hs)
+		} else {
+			s.game_over_at = 0
+		}
+	}
+	if level > 0 do return clamp(level, 0, 1)
+
+	// Passing close by a black hole.
+	if s.settings.rumble_strength <= 0 do return 0
 	src := layer_source(s)
 	if !src.playing do return 0
 	k := src.rush * src.rumble // closeness twice, speed once
