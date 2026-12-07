@@ -32,6 +32,12 @@ Settings :: struct {
 	volume:       f32,  // everything, 0 to 1
 	sfx_volume:   f32,  // sound effects, 0 to 1, on top of volume
 	mute:         bool,
+	// Game juice (juice.odin).
+	juice:        bool, // all of it; off = the game as it was before
+	shake:        f32,  // screen shake, 0 (none) to 2; 1 is the tuned amount
+	particles:    f32,  // particle counts, 0 to 2
+	hit_stop:     bool, // the short freeze when you leave a Domain
+	flash:        bool, // the screen flash when you clear a Level
 }
 
 DEFAULT_SETTINGS :: Settings {
@@ -41,6 +47,11 @@ DEFAULT_SETTINGS :: Settings {
 	start_domain = "1.1",
 	volume       = 1,
 	sfx_volume   = 0.6, // Mark, 2026-12-07
+	juice        = true,
+	shake        = 1,
+	particles    = 1,
+	hit_stop     = true,
+	flash        = true,
 }
 
 // The file over the defaults, then the defines over the file. A file that
@@ -59,6 +70,8 @@ load_settings :: proc() -> Settings {
 	st.pixel = clamp(st.pixel, 0, 32)
 	st.volume = clamp(st.volume, 0, 1)
 	st.sfx_volume = clamp(st.sfx_volume, 0, 1)
+	st.shake = clamp(st.shake, 0, 2)
+	st.particles = clamp(st.particles, 0, 2)
 	log.infof("playtest settings: %v", st)
 	return st
 }

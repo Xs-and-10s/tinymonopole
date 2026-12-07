@@ -12,6 +12,7 @@ Files in this package:
 	pixel.odin    the optional pixelated look
 	audio.odin    procedural sound: one-shots, live layers, mixing
 	settings.odin playtest settings (playtest.json5)
+	juice.odin    shake, particles, hit-stop, the Level-complete moment
 
 The simulation itself (forces, collisions, Domain files) is in src/world.
 */
@@ -115,6 +116,7 @@ State :: struct {
 	window_portrait: bool,
 
 	using stars: Stars,
+	using juice: Juice,
 
 	settings: Settings,
 	pixel:    Pixel_Target, // the low-res texture for the pixelated look
@@ -161,6 +163,7 @@ enter_domain :: proc(s: ^State, index: int, turn: bool) {
 	s.turning = turn && s.turn_from.scale > 0 && view_differs(s.turn_from, target_view(s, f.region))
 	s.window_dirty = true
 	s.window_portrait = f.orientation == .portrait
+	juice_enter(s)
 	log.infof("Domain %s (%v)", f.id, f.orientation)
 }
 
@@ -256,6 +259,8 @@ update :: proc(s: ^State, dt: f32) {
 		}
 	}
 
+	if juice_update(s, dt) do return // hit-stop: hold still
+
 	s.phase_time += dt
 	switch s.phase {
 	case .Entering:
@@ -282,12 +287,15 @@ update :: proc(s: ^State, dt: f32) {
 			}
 			if s.pending_taps > 0 {
 				s.pending_taps -= 1
+				old := s.sim.charge
 				world.flip(&s.sim)
+				juice_flip(s, old)
 				s.last_flip = s.time
 				play_sfx(s, s.sim.charge == .pos ? .Flip_Pos : .Flip_Neg)
 				if k := s.sim.kicked; k >= 0 {
 					reach := world.flipper_reach(current(s).bodies[k], s.sim.pos)
 					play_sfx(s, .Kick, 0.5 + 0.5 * reach)
+					juice_kick(s, current(s).bodies[k], reach)
 				}
 			}
 			before := s.sim.region
@@ -296,6 +304,7 @@ update :: proc(s: ^State, dt: f32) {
 				s.pop_time = s.time
 				s.pop_at = s.sim.impact_at
 				s.pop_strength = clamp(s.sim.impact / 6, 0.45, 1)
+				juice_impact(s)
 			}
 			if ev == .None && s.sim.impact >= BOUNCE_SOUND_MIN do bounce_sound(s)
 			switch ev {
@@ -313,7 +322,9 @@ update :: proc(s: ^State, dt: f32) {
 				s.death_pos = s.sim.pos
 				s.next_domain = next_index(s, b.next)
 				// The Level's last gate leads back to a Level's first Domain.
-				play_sfx(s, is_level_start(s, s.next_domain) ? .Fanfare : .Exit)
+				clear := is_level_start(s, s.next_domain)
+				play_sfx(s, clear ? .Fanfare : .Exit)
+				juice_exit(s, b, clear)
 				s.phase = .Exiting
 				s.phase_time = 0
 			case .Consumed, .Out:
@@ -326,12 +337,13 @@ update :: proc(s: ^State, dt: f32) {
 				if s.lost_life do play_sfx(s, .Last_Life, 0.9, delay = 0.55)
 				s.phase = .Dying
 				s.phase_time = 0
+				juice_death(s)
 			}
 		}
 		record_trail(s, dt)
 
 	case .Exiting:
-		if s.phase_time >= EXIT_TIME {
+		if s.phase_time >= exit_time(s) {
 			s.attempts = 0
 			enter_domain(s, s.next_domain, true)
 			// A new Level, Level 1 again after its last Domain, or a
@@ -340,6 +352,7 @@ update :: proc(s: ^State, dt: f32) {
 		}
 
 	case .Dying:
+		if !s.fell_out && !s.collapsed && s.phase_time >= DIE_TIME * 0.7 do juice_collapse(s)
 		if s.phase_time >= DIE_TIME do lose_life(s)
 	}
 }
