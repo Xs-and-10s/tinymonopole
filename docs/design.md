@@ -70,8 +70,16 @@ The colours carry the rules, so they must read instantly.
 - Gates are thicker than walls, with round posts at both ends as wide as the
   gate itself, and exit gates pulse. The gate you came in by (the entry
   gate) is dimmed.
-- No text in play. Debug builds show the Domain id in a corner, for
-  development only.
+- **Lives** are a row of small off-white dots centred in the gap above the
+  Domain (or below it, if that gap is wider), outside the play area so they
+  never cover anything. Dots read the same with the phone turned. A full dot
+  is a life left; a faint ring is one used. When a black hole takes you, the
+  dot you're losing flares and drains while the orb spirals in. Losing the
+  last one dims the Domain fully before you're sent back, and whenever lives
+  refill the dots pop back in one after another. **(provisional: look and
+  placement)**
+- No text in play. Debug builds show the Domain id, try count and lives in a
+  corner, for development only.
 
 ## Structure
 
@@ -84,8 +92,21 @@ The colours carry the rules, so they must read instantly.
   gate**: it keeps its charge and position on screen, and you keep your
   polarity. It is a charged wall; you can't leave through it.
 - The Domain's edges are solid neutral walls. **(provisional)**
-- Touching a black hole's core restarts the Domain, polarity reset to the
-  Domain's start. There are no lives or score. **(provisional)**
+- **Lives** (Mark, 2026-12-06). You start each Level with 3 lives.
+  Touching a black hole's core costs one. If you have any left, the Domain
+  restarts (polarity reset to the Domain's start). Losing the last one sends
+  you back to the first Domain of the current Level, with a full 3 again.
+  The count is `LIVES` in `src/game/game.odin`; try another without editing
+  code with `LIVES=5 scripts/run_desktop.sh`. To be tuned in playtesting.
+  - Lives carry over from Domain to Domain within a Level; finishing a
+    Domain doesn't give one back.
+  - Lives refill whenever an exit leads into the first Domain of a Level.
+    That covers the end of Level 1 for now: 1.8's exit loops back to 1.1,
+    which counts as starting Level 1 again, so you get a full 3.
+  - The desktop dev keys N and P (skip Domain) refill lives; R (restart)
+    doesn't cost one. Neither exists on the phone.
+  - There is no score. Stuck detection and going out of bounds costing a
+    life were floated (2026-12-06) but are not built.
 - After the last Domain of the slice, play continues from 1.1. **(provisional)**
 
 ### Orientation
@@ -324,7 +345,7 @@ back to the gate you came in by, or into the black hole in the bottom left
 corner (which also catches you if the orbit decays onto the pole). The
 first lap's window is 0.75 to 1.15 s after the launch; the second lap has
 one too. The exit leads to Level 2, which doesn't exist yet, so for now
-play goes back to the start.
+play goes back to the start of Level 1, with lives refilled.
 
 ## Not in the slice yet
 
@@ -337,8 +358,7 @@ kept portable; see README), accelerometer-based landscape side.
    to portrait and draws landscape Domains rotated, phone turned
    counterclockwise. OK, or should iOS rotate the interface (slower, OS
    animation, different per platform)?
-2. **Black holes.** Touching the core restarts the Domain. Or should it be
-   softer (e.g. spat back out at the entry gate)?
+2. ~~Black holes.~~ Decided 2026-12-06: lives (see Structure).
 3. **Getting stuck.** Every Domain so far can always be recovered by tapping.
    Do you want a restart gesture anyway (e.g. two-finger tap), knowing it
    breaks "one input"?

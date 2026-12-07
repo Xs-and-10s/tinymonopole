@@ -24,6 +24,7 @@ Monopole is offline-only.
 | `src/game/draw.odin`       | Rendering and the colour palette.                                               |
 | `domains/`                 | One JSON5 file per Domain.                                                      |
 | `tests/domains/`           | Headless tests: every Domain's solution works, waiting doesn't.                 |
+| `tests/flow/`              | Headless tests of the game flow: lives, restarts, where exits lead.             |
 | `tools/tune/`              | Plays a Domain file headless and prints the orb's path.                         |
 | `tools/shot/`              | Renders game frames headless to BMP (offscreen SDL, software renderer).         |
 | `ios/project.yml`          | XcodeGen spec for the iOS app target.                                           |
@@ -77,11 +78,11 @@ START_DOMAIN=1.2 scripts/run_desktop.sh   # start at a given Domain
 scripts/run_desktop.sh release            # optimized, Domains embedded like the phone
 ```
 
-Keys: click or Space taps. `R` restarts the Domain, `N`/`P` next/previous
-Domain, `O` phone mode, `Esc` quits.
+Keys: click or Space taps. `R` restarts the Domain (free, no life lost),
+`N`/`P` next/previous Domain (refills lives), `O` phone mode, `Esc` quits.
 
 Edit any file in `domains/` while the game runs: it reloads within half a
-second and restarts the Domain. Debug builds show the Domain id and attempt
+second and restarts the Domain. Debug builds show the Domain id, lives and attempt
 count in the corner.
 
 `run_desktop.sh` finds SDL3 in this order: `vendor/SDL3.xcframework`
@@ -92,8 +93,10 @@ count in the corner.
 
 ```sh
 odin test tests/domains                      # no SDL needed
+odin test tests/flow                         # links SDL3, opens no window
 odin run tools/tune -- domains/1.2.json5 0.5 # play a Domain headless, tap at 0.5 s
 odin run tools/shot -- 1.2 /tmp 393x852 0.5 0.2,1.0,2.0   # render frames to BMP
+# optional last arg: lives left at the start, e.g. ... 0.5 2.4 1
 ```
 
 `tools/shot` needs SDL3 but no display; it uses SDL's offscreen video driver

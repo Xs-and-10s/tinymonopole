@@ -3,10 +3,11 @@ Renders frames of the real game headless (SDL's offscreen video driver and
 software renderer) and saves them as BMP files. For checking visuals on a
 machine with no display, such as CI or a cloud session.
 
-	odin run tools/shot -- <domain id> <out dir> <W>x<H> <tap times,...> <capture times,...>
+	odin run tools/shot -- <domain id> <out dir> <W>x<H> <tap times,...> <capture times,...> [lives]
 
 Example: odin run tools/shot -- 1.2 /tmp/shots 393x852 0.5 0.4,1.6,2.4
-Times are seconds after the Domain becomes playable.
+Times are seconds after the Domain becomes playable. `lives` starts with
+that many lives left instead of a full row.
 */
 package shot
 
@@ -62,6 +63,9 @@ main :: proc() {
 	}
 	game.draw(s, r) // sets the view so the entry can turn from it
 	game.enter_domain(s, i, false)
+	if len(os.args) > 6 {
+		if n, ok := strconv.parse_int(os.args[6]); ok do s.lives = n
+	}
 
 	DT :: f32(1.0 / 60.0)
 	for s.phase == .Entering do game.update(s, DT)
