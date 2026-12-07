@@ -347,7 +347,7 @@ update :: proc(s: ^State, dt: f32) {
 // A wall tick, or a boing off anything charged, as loud as the impact.
 bounce_sound :: proc(s: ^State) {
 	loud := clamp((s.sim.impact - BOUNCE_SOUND_MIN) / (BOUNCE_LOUD - BOUNCE_SOUND_MIN), 0, 1)
-	gain := 0.25 + 0.75 * loud
+	gain := 0.5 + 0.5 * loud // Mark: soft wall hits were too quiet
 	charged := false
 	if i := s.sim.impact_body; i >= 0 {
 		b := current(s).bodies[i]

@@ -62,7 +62,10 @@ TURN_PITCH       :: 0.7  // everything drops this much while a turn slows time
 // Layer loudness (the layers are quiet: they sit under the one-shots).
 HUM_GAIN    :: 0.06
 RUMBLE_GAIN :: 0.12
-BUZZ_GAIN   :: 0.035
+// The rumble is heard this many times further out than the hole's field
+// reaches (Mark: hear it from further away, 2026-12-07).
+RUMBLE_REACH :: 1.6
+BUZZ_GAIN   :: 0.022 // Mark: a little quieter (2026-12-07)
 LAYER_LOWPASS :: 2800.0 // Hz
 
 Wave :: enum {
@@ -196,7 +199,7 @@ layer_source :: proc(s: ^State) -> Layer_Source {
 			src.hum = max(src.hum, 1 - clamp((dist - world.ORB_RADIUS) / max(b.range, 0.01), 0, 1))
 		case .hole:
 			d := linalg.length(s.sim.pos - b.at) - b.radius
-			src.rumble = max(src.rumble, 1 - clamp(d / max(b.range, 0.01), 0, 1))
+			src.rumble = max(src.rumble, 1 - clamp(d / max(b.range * RUMBLE_REACH, 0.01), 0, 1))
 		case .rail:
 			if linalg.length(world.rail_push(b, s.sim.pos, s.sim.charge)) > 0 {
 				src.buzz = max(src.buzz, clamp(linalg.length(s.sim.vel) / 14, 0.15, 1))
@@ -356,7 +359,7 @@ make_tick :: proc() -> []f32 {
 		prev = noise
 		dt: f32 = 1200.0 / AUDIO_RATE
 		phase = math.mod(phase + dt, 1)
-		out[i] = hp * 0.25 * env(t, 120) + oscillator(.Square, phase, dt) * 0.25 * env(t, 70)
+		out[i] = hp * 0.5 * env(t, 120) + oscillator(.Square, phase, dt) * 0.5 * env(t, 60)
 	}
 	return out
 }

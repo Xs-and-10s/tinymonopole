@@ -40,7 +40,7 @@ DEFAULT_SETTINGS :: Settings {
 	lives        = 3,
 	start_domain = "1.1",
 	volume       = 1,
-	sfx_volume   = 1,
+	sfx_volume   = 0.6, // Mark, 2026-12-07
 }
 
 // The file over the defaults, then the defines over the file. A file that

@@ -688,7 +688,7 @@ Sound carries polarity the way colour does: positive is higher and brighter
 | Charged pole (bumper) bounce   | Springy "boing"                                              |
 | Flipper kick                   | Thwack, louder the nearer the tip                            |
 | On a rail                      | Live buzz, pitch rising with speed                           |
-| Near a black hole              | Live low rumble, swelling as you near it                     |
+| Near a black hole              | Live low rumble, swelling as you near it, from 1.6× its range |
 | Into a black hole              | Falling "wah" into a thump                                   |
 | Off an open edge               | Falling whistle                                              |
 | Last life lost                 | Slow four-note fall, just after the above                    |
@@ -696,7 +696,9 @@ Sound carries polarity the way colour does: positive is higher and brighter
 | Level 1's last gate (1.11)     | Short fanfare instead of the arpeggio                        |
 
 Playtest knobs in `playtest.json5`: `volume`, `sfx_volume` (0 to 1) and
-`mute`. On iOS the "ambient" audio session means the ringer switch silences
+`mute`. First playtest (Mark, 2026-12-07): wall hits louder, rail buzz
+quieter, black hole rumble heard from 1.6 times its field's range, and
+`sfx_volume` defaults to 0.6. On iOS the "ambient" audio session means the ringer switch silences
 the game and the player's own music keeps playing.
 `odin run tools/audio_preview -- out_dir` renders Level 1 and a few deaths
 to WAV with no device, and prints when each sound starts.
