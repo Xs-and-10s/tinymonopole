@@ -17,6 +17,10 @@ rotates; phone mode (O key) keeps the window portrait to preview the phone.
 
 Landscape Domains are rotated so the phone is turned counterclockwise (top
 of the phone to the left). ROTATE_CLOCKWISE flips that.
+
+The view frames the part of the Domain in play (world.Sim.region), which is
+normally the whole Domain. A Domain with a turn line (1.8) changes its region
+part way through, and the view swings round to the new one in slow motion.
 */
 package game
 
@@ -31,22 +35,23 @@ View :: struct {
 	angle:  f32,  // radians, applied after scaling
 	scale:  f32,  // pixels per world unit
 	center: Vec2, // screen pixel the Domain's centre maps to
-	half:   Vec2, // half the Domain's size, world units
+	focus:  Vec2, // the world point drawn at `center`: the middle of the region
 }
 
-target_view :: proc(s: ^State, f: ^world.Domain) -> View {
+target_view :: proc(s: ^State, region: world.Rect) -> View {
 	sx, sy, sw, sh := s.safe[0], s.safe[1], s.safe[2], s.safe[3]
 	if sw <= 0 || sh <= 0 do return {}
-	rotate := (sh > sw) != (f.orientation == .portrait)
+	size := Vec2{region[2], region[3]}
+	rotate := (sh > sw) != (world.rect_orientation(region) == .portrait)
 	vw, vh := sw, sh
 	if rotate do vw, vh = sh, sw
 	angle: f32 = 0
 	if rotate do angle = ROTATE_CLOCKWISE ? -math.PI / 2 : math.PI / 2
 	return {
 		angle  = angle,
-		scale  = min(vw / f.size.x, vh / f.size.y) * FIT_MARGIN,
+		scale  = min(vw / size.x, vh / size.y) * FIT_MARGIN,
 		center = {sx + sw / 2, sy + sh / 2},
-		half   = f.size / 2,
+		focus  = {region[0], region[1]} + size / 2,
 	}
 }
 
@@ -54,12 +59,14 @@ view_differs :: proc(a, b: View) -> bool {
 	return abs(a.angle - b.angle) > 0.01 || abs(a.scale - b.scale) > 0.5
 }
 
-lerp_view :: proc(a, b: View, t: f32) -> View {
+// `pan` also moves the focus, for a turn within one Domain. Between Domains
+// the new one turns about its own middle.
+lerp_view :: proc(a, b: View, t: f32, pan := false) -> View {
 	return {
 		angle  = math.lerp(a.angle, b.angle, t),
 		scale  = math.lerp(a.scale, b.scale, t),
 		center = math.lerp(a.center, b.center, t),
-		half   = b.half,
+		focus  = pan ? math.lerp(a.focus, b.focus, t) : b.focus,
 	}
 }
 
@@ -75,10 +82,19 @@ fit_scale :: proc(s: ^State, size: Vec2, angle: f32) -> f32 {
 // Mid-turn the Domain is scaled to fit at every angle, so it never spills
 // off the screen while it swings round.
 update_view :: proc(s: ^State) {
-	target := target_view(s, current(s))
+	region := s.sim.region
+	target := target_view(s, region)
+	size := Vec2{region[2], region[3]}
 	if s.turning && s.phase == .Entering {
 		v := lerp_view(s.turn_from, target, ease(s.phase_time / TURN_TIME))
-		v.scale = fit_scale(s, current(s).size, v.angle)
+		v.scale = fit_scale(s, size, v.angle)
+		s.view = v
+	} else if s.mid_turn > 0 {
+		// A turn line: swing round to the new region, keeping both the old
+		// and the new region on screen all the way.
+		v := lerp_view(s.turn_from, target, ease(1 - s.mid_turn / MID_TURN_TIME), true)
+		old := Vec2{s.turn_from_region[2], s.turn_from_region[3]}
+		v.scale = min(v.scale, fit_scale(s, size, v.angle), fit_scale(s, old, v.angle))
 		s.view = v
 	} else {
 		s.view = target
@@ -86,7 +102,7 @@ update_view :: proc(s: ^State) {
 }
 
 to_screen :: proc(v: View, p: Vec2) -> Vec2 {
-	q := (p - v.half) * v.scale
+	q := (p - v.focus) * v.scale
 	c, sn := math.cos(v.angle), math.sin(v.angle)
 	return v.center + Vec2{q.x * c - q.y * sn, q.x * sn + q.y * c}
 }

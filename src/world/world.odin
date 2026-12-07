@@ -31,6 +31,8 @@ Kind :: enum u8 {
 	gate, // a charged segment; exit gates end the Domain
 	hole, // a black hole: pulls whatever your charge; touching the core ends the attempt
 	rail, // a corridor that fires one charge from a to b and the other from b to a; not solid
+	flipper, // a short charged lip hinged at a, tip at b: rolls you to its tip, or kicks you off it
+	turn, // a line that, when the orb crosses it, turns the screen to show `region`; not solid
 }
 
 Role :: enum u8 {
@@ -53,6 +55,15 @@ Body :: struct {
 	strength: f32,    // peak acceleration (charges), mass (holes), or a rail's push; 0 = default
 	range:    f32,    // reach of the force, from the body's surface; 0 = default
 	next:     string, // exit gates: the Domain it leads to ("" = end of the Level)
+	region:   Rect,   // turns: the part of the Domain in play after the turn
+}
+
+// x, y, w, h in world units. The part of a Domain in play: its edges are the
+// solid walls, and it's what the screen shows. Its shape sets the orientation.
+Rect :: [4]f32
+
+rect_orientation :: proc(r: Rect) -> Orientation {
+	return r[2] >= r[3] ? .landscape : .portrait
 }
 
 Start :: struct {
@@ -64,6 +75,10 @@ Domain :: struct {
 	id:          string,
 	orientation: Orientation,
 	size:        Vec2,
+	// Optional: the part of the Domain in play at the start, for Domains
+	// that turn the screen part way through (see `turn`). Defaults to the
+	// whole Domain, [0, 0, size].
+	region:      Rect,
 	start:       Start,
 	bodies:      []Body,
 	// Tap times in seconds from the start of the Domain that solve it. Not
@@ -81,9 +96,9 @@ Domain :: struct {
 ORB_RADIUS :: 0.35
 
 // Defaults per kind, used where a Domain file leaves the value out.
-DEFAULT_RADIUS   := [Kind]f32{.wall = 0.08, .pole = 0.5, .gate = 0.2, .hole = 0.65, .rail = 0.6}
-DEFAULT_STRENGTH := [Kind]f32{.wall = 30, .pole = 40, .gate = 40, .hole = 140, .rail = 22}
-DEFAULT_RANGE    := [Kind]f32{.wall = 3, .pole = 5, .gate = 6, .hole = 9, .rail = 0} // rails act only inside
+DEFAULT_RADIUS   := [Kind]f32{.wall = 0.08, .pole = 0.5, .gate = 0.2, .hole = 0.65, .rail = 0.6, .flipper = 0.14, .turn = 0}
+DEFAULT_STRENGTH := [Kind]f32{.wall = 30, .pole = 40, .gate = 40, .hole = 140, .rail = 22, .flipper = 30, .turn = 0}
+DEFAULT_RANGE    := [Kind]f32{.wall = 3, .pole = 5, .gate = 6, .hole = 9, .rail = 0, .flipper = 2.5, .turn = 0} // rails act only inside
 
 DRAG           :: 0.25 // velocity lost per second, as a fraction (air feel)
 MAX_SPEED      :: 22.0 // units per second; keeps collisions honest and motion readable
@@ -95,6 +110,14 @@ BOUNCE_MIN     :: 0.6  // slower impacts than this don't bounce (no jitter at re
 CONTACT_SKIN   :: 0.01 // within this of a surface counts as resting on it
 RELEASE_KICK   :: 6.0  // units/s: flipping against something that now repels pops you off it
 EXIT_SLOP      :: 0.06 // how close to an exit gate counts as through it
+
+// Flippers. While you're opposite to one and resting on it, it rolls you to
+// its tip at a steady pace and holds you there; flip to its colour and it
+// swings, kicking you off harder the nearer the tip you are.
+FLIPPER_GRIP :: 0.08 // gap (orb edge to surface) that counts as on the flipper
+FLIPPER_ROLL :: 3.0  // units/s: how fast it rolls you toward the tip
+FLIPPER_CUP  :: 0.4  // the roll slows over this distance before the tip, so you stop there
+FLIPPER_KICK :: 17.0 // units/s off the tip; scales down linearly to the hinge
 
 STEP :: f32(1.0 / 120.0) // the game always steps at this rate
 
@@ -121,13 +144,14 @@ apply_defaults :: proc(f: ^Domain) {
 		// A rail's charge names what it fires from a to b; it is never neutral.
 		if b.kind == .rail && b.charge == .neutral do b.charge = .pos
 	}
+	if f.region[2] <= 0 || f.region[3] <= 0 do f.region = {0, 0, f.size.x, f.size.y}
 }
 
 validate :: proc(f: ^Domain) -> string {
 	if f.id == "" do return "missing id"
 	if f.size.x <= 0 || f.size.y <= 0 do return "size must be positive"
-	if (f.orientation == .landscape) != (f.size.x >= f.size.y) {
-		return fmt.tprintf("%s: orientation is %v but size is %v", f.id, f.orientation, f.size)
+	if f.orientation != rect_orientation(f.region) {
+		return fmt.tprintf("%s: orientation is %v but the region in play is %v", f.id, f.orientation, f.region)
 	}
 	if f.start.charge == .neutral do return fmt.tprintf("%s: the orb starts neutral; use pos or neg", f.id)
 	exits := 0
@@ -136,6 +160,8 @@ validate :: proc(f: ^Domain) -> string {
 			exits += 1
 			if b.charge == .neutral do return fmt.tprintf("%s: an exit gate must be charged", f.id)
 		}
+		if b.kind == .flipper && b.charge == .neutral do return fmt.tprintf("%s: a flipper must be charged", f.id)
+		if b.kind == .turn && (b.region[2] <= 0 || b.region[3] <= 0) do return fmt.tprintf("%s: a turn needs a region", f.id)
 	}
 	if exits == 0 do return fmt.tprintf("%s: no exit gate", f.id)
 	return ""
@@ -148,6 +174,7 @@ Event :: enum {
 	None,
 	Exit,     // passed through an exit gate (Sim.gate says which)
 	Consumed, // fell into a black hole (Sim.gate says which body)
+	Turn,     // crossed a turn line (Sim.gate says which); Sim.region is now its region
 }
 
 Sim :: struct {
@@ -162,6 +189,8 @@ Sim :: struct {
 	// before the bounce) and where it happened, for the "pop" effect.
 	impact:    f32,
 	impact_at: Vec2,
+	region:    Rect,   // the part of the Domain in play; its edges are walls
+	turned:    bit_set[0 ..< 64], // turn lines already crossed, by body index
 }
 
 sim_start :: proc(s: ^Sim, f: ^Domain) {
@@ -170,6 +199,7 @@ sim_start :: proc(s: ^Sim, f: ^Domain) {
 		pos    = f.start.at,
 		charge = f.start.charge,
 		gate   = -1,
+		region = f.region,
 	}
 }
 
@@ -183,9 +213,16 @@ flip :: proc(s: ^Sim) {
 	for b in s.domain.bodies {
 		if !solid(b) || b.charge == .neutral || q * sign(b.charge) <= 0 do continue
 		dist, n := surface(b, s.pos)
-		if dist - ORB_RADIUS > CONTACT_SKIN do continue
+		kick: f32 = RELEASE_KICK
+		if b.kind == .flipper {
+			// The flipper swings: the nearer its tip you are, the harder.
+			if dist - ORB_RADIUS > FLIPPER_GRIP do continue
+			kick = max(kick, FLIPPER_KICK * flipper_reach(b, s.pos))
+		} else if dist - ORB_RADIUS > CONTACT_SKIN {
+			continue
+		}
 		vn := linalg.dot(s.vel, n)
-		if vn < RELEASE_KICK do s.vel += n * (RELEASE_KICK - max(vn, 0))
+		if vn < kick do s.vel += n * (kick - max(vn, 0))
 	}
 }
 
@@ -211,7 +248,7 @@ closest_on_segment :: proc(p, a, b: Vec2) -> Vec2 {
 surface :: proc(b: Body, p: Vec2) -> (dist: f32, n: Vec2) {
 	q: Vec2
 	switch b.kind {
-	case .wall, .gate, .rail: q = closest_on_segment(p, b.a, b.b)
+	case .wall, .gate, .rail, .flipper, .turn: q = closest_on_segment(p, b.a, b.b)
 	case .pole, .hole: q = b.at
 	}
 	d := p - q
@@ -221,7 +258,28 @@ surface :: proc(b: Body, p: Vec2) -> (dist: f32, n: Vec2) {
 }
 
 solid :: proc(b: Body) -> bool {
-	return b.kind != .hole && b.kind != .rail
+	return b.kind != .hole && b.kind != .rail && b.kind != .turn
+}
+
+// How far along a flipper p is, from 0 at the hinge (a) to 1 at the tip (b).
+flipper_reach :: proc(b: Body, p: Vec2) -> f32 {
+	ab := b.b - b.a
+	l2 := linalg.dot(ab, ab)
+	if l2 < 1e-8 do return 0
+	return clamp(linalg.dot(p - b.a, ab) / l2, 0, 1)
+}
+
+// The velocity a flipper rolls a clinging orb at: along the flipper toward
+// the tip, slowing to zero at the tip and back past it. Contact friction
+// pulls the orb toward this instead of toward rest, like a conveyor belt,
+// so it rolls at a steady pace and stops exactly at the tip.
+flipper_roll :: proc(b: Body, p: Vec2) -> Vec2 {
+	ab := b.b - b.a
+	l := linalg.length(ab)
+	if l < 1e-5 do return {}
+	dir := ab / l
+	along := linalg.dot(p - b.a, dir)
+	return dir * (FLIPPER_ROLL * clamp((l - along) / FLIPPER_CUP, -1, 1))
 }
 
 // A rail's push on charge c at p: a constant acceleration along the rail
@@ -263,7 +321,7 @@ accel :: proc(f: ^Domain, p: Vec2, c: Charge) -> Vec2 {
 			a += rail_push(b, p, c)
 			continue
 		}
-		if b.charge == .neutral do continue
+		if b.kind == .turn || b.charge == .neutral do continue
 		dist, n := surface(b, p)
 		gap := max(dist - ORB_RADIUS, 0)
 		if gap >= b.range do continue
@@ -282,13 +340,23 @@ smoothstep :: proc(e0, e1, x: f32) -> f32 {
 // The Domain's edges are solid neutral walls. Returns penetration and normal
 // for the edge the orb is most inside, if any.
 @(private)
-edge_contact :: proc(f: ^Domain, p: Vec2, edge: int) -> (dist: f32, n: Vec2) {
+edge_contact :: proc(r: Rect, p: Vec2, edge: int) -> (dist: f32, n: Vec2) {
 	switch edge {
-	case 0: return p.x, {1, 0}
-	case 1: return f.size.x - p.x, {-1, 0}
-	case 2: return p.y, {0, 1}
+	case 0: return p.x - r[0], {1, 0}
+	case 1: return r[0] + r[2] - p.x, {-1, 0}
+	case 2: return p.y - r[1], {0, 1}
 	}
-	return f.size.y - p.y, {0, -1}
+	return r[1] + r[3] - p.y, {0, -1}
+}
+
+// Whether segments p0-p1 and a-b cross.
+segments_cross :: proc(p0, p1, a, b: Vec2) -> bool {
+	cross :: proc(o, x, y: Vec2) -> f32 {
+		return (x.x - o.x) * (y.y - o.y) - (x.y - o.y) * (y.x - o.x)
+	}
+	d1, d2 := cross(a, b, p0), cross(a, b, p1)
+	d3, d4 := cross(p0, p1, a), cross(p0, p1, b)
+	return (d1 > 0) != (d2 > 0) && (d3 > 0) != (d4 > 0)
 }
 
 // Contact response, in two halves.
@@ -303,13 +371,16 @@ edge_contact :: proc(f: ^Domain, p: Vec2, edge: int) -> (dist: f32, n: Vec2) {
 // `resolve` runs after the move: it pushes the orb out of anything it has
 // sunk into and bounces it off new impacts.
 @(private)
-contact_velocity :: proc(s: ^Sim, dist: f32, n: Vec2, acc: Vec2) -> bool {
+contact_velocity :: proc(s: ^Sim, dist: f32, n: Vec2, acc: Vec2, belt: Vec2 = {}) -> bool {
 	if dist - ORB_RADIUS > CONTACT_SKIN do return false
 	press := -linalg.dot(acc, n) // > 0 when forces push into the surface
 	if press <= 0 do return false
 	vn := linalg.dot(s.vel, n)
 	if vn < 0 && vn > -BOUNCE_MIN do s.vel -= n * vn
-	vt := s.vel - n * linalg.dot(s.vel, n)
+	// Friction drags the sliding speed toward the surface's own (zero, or a
+	// flipper's roll).
+	bt := belt - n * linalg.dot(belt, n)
+	vt := s.vel - n * linalg.dot(s.vel, n) - bt
 	speed := linalg.length(vt)
 	if speed > 1e-6 {
 		drop := min(FRICTION * press * STEP, speed)
@@ -347,13 +418,16 @@ step :: proc(s: ^Sim) -> Event {
 	for b in f.bodies {
 		if !solid(b) do continue
 		dist, n := surface(b, s.pos)
-		if contact_velocity(s, dist, n, acc) do s.touching = true
+		belt: Vec2
+		if b.kind == .flipper && sign(s.charge) * sign(b.charge) < 0 do belt = flipper_roll(b, s.pos)
+		if contact_velocity(s, dist, n, acc, belt) do s.touching = true
 	}
 	for e in 0 ..< 4 {
-		dist, n := edge_contact(f, s.pos, e)
+		dist, n := edge_contact(s.region, s.pos, e)
 		if contact_velocity(s, dist, n, acc) do s.touching = true
 	}
 
+	prev := s.pos
 	s.pos += s.vel * STEP
 	s.time += STEP
 
@@ -366,11 +440,12 @@ step :: proc(s: ^Sim) -> Event {
 			if resolve(s, dist, n, bounce) do s.touching = true
 		}
 		for e in 0 ..< 4 {
-			dist, n := edge_contact(f, s.pos, e)
+			dist, n := edge_contact(s.region, s.pos, e)
 			if resolve(s, dist, n, BOUNCE_NEUTRAL) do s.touching = true
 		}
 	}
 
+	turn := -1
 	for b, i in f.bodies {
 		switch b.kind {
 		case .gate:
@@ -385,8 +460,17 @@ step :: proc(s: ^Sim) -> Event {
 				s.gate = i
 				return .Consumed
 			}
-		case .wall, .pole, .rail:
+		case .turn:
+			if i < 64 && i not_in s.turned && segments_cross(prev, s.pos, b.a, b.b) do turn = i
+		case .wall, .pole, .rail, .flipper:
 		}
+	}
+	if turn >= 0 {
+		// One way: once crossed, a turn stays turned for this attempt.
+		s.turned += {turn}
+		s.region = f.bodies[turn].region
+		s.gate = turn
+		return .Turn
 	}
 	return .None
 }
@@ -398,6 +482,7 @@ Outcome :: struct {
 	time:  f32,
 	body:  int,
 	pos:   Vec2,
+	turns: int, // turn lines crossed on the way
 }
 
 play :: proc(f: ^Domain, taps: []f32, max_seconds: f32 = 12, trace: ^[dynamic]Vec2 = nil) -> Outcome {
@@ -412,7 +497,8 @@ play :: proc(f: ^Domain, taps: []f32, max_seconds: f32 = 12, trace: ^[dynamic]Ve
 		}
 		ev := step(&s)
 		if trace != nil do append(trace, s.pos)
-		if ev != .None do return {ev, s.time, s.gate, s.pos}
+		if ev == .Turn do continue
+		if ev != .None do return {ev, s.time, s.gate, s.pos, card(s.turned)}
 	}
-	return {.None, s.time, -1, s.pos}
+	return {.None, s.time, -1, s.pos, card(s.turned)}
 }

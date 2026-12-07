@@ -27,6 +27,12 @@ DIE_TIME   :: 0.75 // orb spirals into the black hole
 ENTER_TIME :: 0.30 // new Domain fades in (no turn)
 TURN_TIME  :: 0.70 // new Domain rotates into place when the orientation changes
 
+// Crossing a turn line (Domain 1.8): the view swings round to the new region
+// over MID_TURN_TIME while the game runs at MID_TURN_SLOW speed, so the player
+// has time to turn the phone. Taps still work.
+MID_TURN_TIME :: 0.9
+MID_TURN_SLOW :: 0.3
+
 MAX_STEPS_PER_FRAME :: 12 // after a long hitch, drop time rather than spiral
 
 TRAIL_LEN      :: 28
@@ -77,8 +83,10 @@ State :: struct {
 	screen:     Vec2,    // output size in pixels
 	safe:       [4]f32,  // safe area x, y, w, h in pixels
 	view:       View,    // the one being drawn this frame
-	turn_from:  View,    // the view before a Domain change, while turning
+	turn_from:  View,    // the view before a Domain change or a turn line, while turning
 	turning:    bool,
+	mid_turn:   f32,          // seconds left of a turn-line turn (0 = none)
+	turn_from_region: world.Rect, // the region before it
 
 	// Desktop: the window follows each Domain's orientation unless
 	// phone_mode keeps a portrait window and rotates the view like a phone.
@@ -119,15 +127,17 @@ enter_domain :: proc(s: ^State, index: int, turn: bool) {
 	s.pending_taps = 0
 	s.trail_len = 0
 	s.pop_time = 0
-	s.turning = turn && s.turn_from.scale > 0 && view_differs(s.turn_from, target_view(s, f))
+	s.mid_turn = 0
+	s.turning = turn && s.turn_from.scale > 0 && view_differs(s.turn_from, target_view(s, f.region))
 	s.window_dirty = true
 	s.window_portrait = f.orientation == .portrait
 	log.infof("Domain %s (%v)", f.id, f.orientation)
 }
 
+// After a turn line the view swings back to where the Domain starts.
 restart_domain :: proc(s: ^State) {
 	s.attempts += 1
-	enter_domain(s, s.domain, false)
+	enter_domain(s, s.domain, true)
 }
 
 // A tap anywhere: flips the orb's polarity on the next simulation step.
@@ -159,7 +169,12 @@ update :: proc(s: ^State, dt: f32) {
 		}
 
 	case .Playing:
-		s.accum += dt
+		if s.mid_turn > 0 {
+			s.mid_turn = max(s.mid_turn - dt, 0)
+			s.accum += dt * MID_TURN_SLOW
+		} else {
+			s.accum += dt
+		}
 		steps := 0
 		for s.accum >= world.STEP && s.phase == .Playing {
 			s.accum -= world.STEP
@@ -173,6 +188,7 @@ update :: proc(s: ^State, dt: f32) {
 				world.flip(&s.sim)
 				s.last_flip = s.time
 			}
+			before := s.sim.region
 			ev := world.step(&s.sim)
 			if ev == .None && s.sim.impact >= POP_MIN {
 				s.pop_time = s.time
@@ -181,6 +197,12 @@ update :: proc(s: ^State, dt: f32) {
 			}
 			switch ev {
 			case .None:
+			case .Turn:
+				s.turn_from = s.view
+				s.turn_from_region = before
+				s.mid_turn = MID_TURN_TIME
+				s.window_dirty = true
+				s.window_portrait = world.rect_orientation(s.sim.region) == .portrait
 			case .Exit:
 				b := current(s).bodies[s.sim.gate]
 				s.exit_point = world.closest_on_segment(s.sim.pos, b.a, b.b)

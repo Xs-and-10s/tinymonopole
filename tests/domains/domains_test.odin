@@ -132,3 +132,42 @@ timed_taps_have_a_window :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+// A Domain with a turn line must turn on the way to its exit; otherwise the
+// turn teaches nothing. A turn changes the walls: after it, the orb must
+// stay inside the new region.
+@(test)
+turns_happen_on_the_way :: proc(t: ^testing.T) {
+	domains := load_all(t)
+	for &f in domains {
+		turns := 0
+		for b in f.bodies do if b.kind == .turn do turns += 1
+		if turns == 0 do continue
+		out := world.play(&f, f.solution, 15)
+		testing.expectf(t, out.turns == turns, "%s: solution crossed %d of %d turn lines", f.id, out.turns, turns)
+		testing.expectf(t, world.play(&f, {}, 15).turns == 0, "%s: turned without a tap", f.id)
+	}
+}
+
+// An orb that lands on a flipper of the opposite colour rolls to the tip and
+// stays there; flipping then kicks it off, harder from the tip than from
+// near the hinge.
+@(test)
+flipper_rolls_to_tip_and_kicks :: proc(t: ^testing.T) {
+	bodies := []world.Body{{kind = .flipper, charge = .neg, a = {2, 5}, b = {8, 5}}}
+	f := world.Domain{id = "flip", size = {10, 10}, start = {at = {3, 4.5}, charge = .pos}, bodies = bodies}
+	world.apply_defaults(&f)
+	s: world.Sim
+	world.sim_start(&s, &f)
+	for _ in 0 ..< 120 * 6 do world.step(&s)
+	testing.expectf(t, abs(s.pos.x - 8) < 0.15 && s.pos.y < 5, "orb settled at %v, not on the tip (8, 5)", s.pos)
+	world.flip(&s)
+	tip_kick := -s.vel.y
+
+	world.sim_start(&s, &f)
+	s.pos = {3, 5 - 0.14 - world.ORB_RADIUS}
+	world.flip(&s)
+	hinge_kick := -s.vel.y
+	testing.expectf(t, tip_kick > world.FLIPPER_KICK * 0.9, "tip kick %v", tip_kick)
+	testing.expectf(t, hinge_kick < tip_kick * 0.4, "kick near the hinge %v vs tip %v", hinge_kick, tip_kick)
+}

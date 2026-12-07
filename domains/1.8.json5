@@ -1,0 +1,36 @@
+// Domain 1.8: "Turnabout", the end of Level 1. You come out of 1.7's gate
+// blue, on the right edge, pinned in a short rail. One tap and the rail
+// fires you left, orange, past a big blue pole that swings you into an
+// orbit. Tap again as you come round the bottom: blue, the pole throws you
+// right, across the dashed turn line, and the screen turns: the Domain
+// opens out sideways (in slow motion, so you can turn the phone) and the
+// gate at the far end pulls you in. Tap at the wrong point and you're
+// thrown back to the gate you came in by, or into the black hole in the
+// corner.
+{
+  id: "1.8",
+  orientation: "portrait",
+  // The whole Domain is an L: a portrait column on the left, then, after
+  // the turn line, a landscape strip along the bottom.
+  size: [20, 20],
+  region: [0, 0, 9.5, 20],
+  start: { at: [8.95, 8], charge: "neg" },
+  bodies: [
+    // 1.7's exit gate, now behind you (right edge)
+    { kind: "gate", role: "entry", charge: "pos", a: [9.5, 6], b: [9.5, 10] },
+    // the rail: fires positive left (a to b), negative back to the gate
+    { kind: "rail", charge: "pos", a: [9.5, 8], b: [5, 8], radius: 1.2 },
+    { kind: "wall", a: [6, 6.8], b: [9.42, 6.8] },
+    { kind: "wall", a: [6, 9.2], b: [9.42, 9.2] },
+    // the big pole you orbit (as in 1.6)
+    { kind: "pole", charge: "neg", at: [4.75, 13.5], radius: 0.9, strength: 150, range: 8 },
+    // the corner you're thrown into from a dead orbit
+    { kind: "hole", at: [1, 19], range: 3 },
+    // cross this and the screen turns to show the bottom strip
+    { kind: "turn", a: [8.6, 10.5], b: [8.6, 20], region: [0, 10.5, 20, 9.5] },
+    // the way out, at the far end of the strip: positive, so pass through it blue
+    { kind: "gate", charge: "pos", a: [20, 12], b: [20, 17] },
+  ],
+  solution: [0.5, 1.45],
+  window: [0.75, 1.15], // the first lap; the second has its own window
+}

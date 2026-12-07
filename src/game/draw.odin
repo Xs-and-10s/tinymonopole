@@ -267,18 +267,48 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	case .Playing:
 	}
 
-	// The Domain's floor, then the stars over everything.
-	corners := [4]Vec2{{0, 0}, {f.size.x, 0}, f.size, {0, f.size.y}}
-	fill(r, v, corners[:], with_alpha(DOMAIN_FLOOR, fade))
+	// The floor of the part in play, then the stars over everything. During
+	// a turn line's turn the old part fades out as the new one swings in.
+	region := s.sim.region
+	turn_k: f32 = 1
+	floor := rect_corners(region)
+	if s.mid_turn > 0 {
+		turn_k = ease(1 - s.mid_turn / MID_TURN_TIME)
+		old := rect_corners(s.turn_from_region)
+		fill(r, v, old[:], with_alpha(DOMAIN_FLOOR, fade * (1 - turn_k)))
+		fill(r, v, floor[:], with_alpha(DOMAIN_FLOOR, fade * turn_k))
+	} else {
+		fill(r, v, floor[:], with_alpha(DOMAIN_FLOOR, fade))
+	}
 	draw_stars(s, r)
-	draw_edges(r, v, f, fade)
+	if s.mid_turn > 0 do draw_edges(r, v, s.turn_from_region, fade * (1 - turn_k))
+	draw_edges(r, v, region, fade * turn_k)
+
+	// A Domain that shows only part of itself at a time hides the rest,
+	// except while it turns, when you see the new part come round.
+	whole := world.Rect{0, 0, f.size.x, f.size.y}
+	clipped := region != whole && s.mid_turn <= 0
+	if clipped {
+		lo, hi := Vec2{1e9, 1e9}, Vec2{-1e9, -1e9}
+		for p in rect_corners(region) {
+			q := to_screen(v, p)
+			lo = {min(lo.x, q.x), min(lo.y, q.y)}
+			hi = {max(hi.x, q.x), max(hi.y, q.y)}
+		}
+		clip := sdl.Rect{c.int(lo.x), c.int(lo.y), c.int(hi.x - lo.x + 1), c.int(hi.y - lo.y + 1)}
+		sdl.SetRenderClipRect(r, &clip)
+	}
 
 	for b in f.bodies do draw_field(s, r, v, b, fade)
 	for b in f.bodies do draw_aura(s, r, v, b, fade)
-	for b in f.bodies do draw_body(s, r, v, b, fade)
+	for b, i in f.bodies {
+		if b.kind == .turn && i < 64 && i in s.sim.turned do continue // crossed
+		draw_body(s, r, v, b, fade)
+	}
 	draw_pops(s, r, v)
 	draw_trail(s, r, v, fade)
 	draw_orb(s, r, v)
+	if clipped do sdl.SetRenderClipRect(r, nil)
 
 	when ODIN_DEBUG {
 		draw_dev_label(s, r, f)
@@ -286,14 +316,17 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	sdl.RenderPresent(r)
 }
 
-// The Domain's edges are neutral walls: a thin, square-cornered frame.
-draw_edges :: proc(r: ^sdl.Renderer, v: View, f: ^world.Domain, fade: f32) {
+rect_corners :: proc(q: world.Rect) -> [4]Vec2 {
+	x0, y0, x1, y1 := q[0], q[1], q[0] + q[2], q[1] + q[3]
+	return {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}
+}
+
+// The edges of the part in play are neutral walls: a thin, square-cornered frame.
+draw_edges :: proc(r: ^sdl.Renderer, v: View, q: world.Rect, fade: f32) {
 	col := with_alpha(NEUTRAL, 0.35 * fade)
 	t: f32 = 0.04
-	box(r, v, {0, 0}, {f.size.x, 0}, t, col)
-	box(r, v, {0, f.size.y}, {f.size.x, f.size.y}, t, col)
-	box(r, v, {0, 0}, {0, f.size.y}, t, col)
-	box(r, v, {f.size.x, 0}, {f.size.x, f.size.y}, t, col)
+	k := rect_corners(q)
+	for i in 0 ..< 4 do box(r, v, k[i], k[(i + 1) % 4], t, col)
 }
 
 // How brightly a body glows: exit gates pulse, the entry gate is dimmed.
@@ -313,10 +346,11 @@ draw_field :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f3
 	case .rail:
 		// The rail's bed: a faint strip, so its extent reads at a glance.
 		strip(r, v, b.a, b.b, b.radius, with_alpha(NEUTRAL, 0.045 * fade))
-	case .wall, .pole, .gate:
+	case .wall, .pole, .gate, .flipper:
 		if b.charge == .neutral do return
 		a, e := ends(b)
 		field(r, v, a, e, b.radius, b.range, charge_color(b.charge), glow_strength(s, b) * fade)
+	case .turn:
 	}
 }
 
@@ -325,7 +359,10 @@ draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 	case .hole:
 		// a tight lensing glow just outside the core
 		halo(r, v, b.at, b.at, b.radius * 1.1, b.radius * 1.75, with_alpha(HOLE_RIM, 0.22 * fade))
-	case .rail:
+	case .rail, .turn:
+	case .flipper:
+		tip := flipper_tip(s, b)
+		aura(r, v, b.a, tip, b.radius, charge_light(b.charge), fade)
 	case .wall, .pole, .gate:
 		if b.charge == .neutral do return
 		a, e := ends(b)
@@ -335,7 +372,7 @@ draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 
 ends :: proc(b: world.Body) -> (a, e: Vec2) {
 	switch b.kind {
-	case .wall, .gate, .rail: return b.a, b.b
+	case .wall, .gate, .rail, .flipper, .turn: return b.a, b.b
 	case .pole, .hole: return b.at, b.at
 	}
 	return
@@ -370,6 +407,78 @@ draw_body :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 		draw_hole(s, r, v, b, fade)
 	case .rail:
 		draw_rail(s, r, v, b, fade)
+	case .flipper:
+		draw_flipper(s, r, v, b, fade)
+	case .turn:
+		draw_turn(s, r, v, b, fade)
+	}
+}
+
+FLIPPER_SWING    :: 0.45 // radians the flipper swings up when it fires
+FLIPPER_SWING_UP :: 0.05 // seconds to swing up
+FLIPPER_SWING_DN :: 0.30 // and to fall back
+
+// Where a flipper's tip is drawn: at rest, or swung up just after a flip
+// to its colour fired it. The swing is drawn only; physically the kick
+// happens at the moment of the flip (world.flip).
+flipper_tip :: proc(s: ^State, b: world.Body) -> Vec2 {
+	k: f32 = 0
+	since := f32(s.time - s.last_flip)
+	if s.sim.charge == b.charge && s.last_flip > 0 && s.phase == .Playing {
+		if since < FLIPPER_SWING_UP {
+			k = since / FLIPPER_SWING_UP
+		} else {
+			k = 1 - ease((since - FLIPPER_SWING_UP) / FLIPPER_SWING_DN)
+		}
+	}
+	d := b.b - b.a
+	if k <= 0 do return b.b
+	// Swing whichever way lifts the tip (toward -y, "up" in the Domain).
+	ang := FLIPPER_SWING * k
+	c, sn := math.cos(ang), math.sin(ang)
+	cw := Vec2{d.x * c - d.y * sn, d.x * sn + d.y * c}
+	ccw := Vec2{d.x * c + d.y * sn, -d.x * sn + d.y * c}
+	return b.a + (cw.y < ccw.y ? cw : ccw)
+}
+
+// A flipper: a tapered lip, thick at its hinge pin and thin at the tip,
+// in its charge's colour with a light core.
+draw_flipper :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
+	col := charge_color(b.charge)
+	tip := flipper_tip(s, b)
+	d := tip - b.a
+	l := math.sqrt(d.x * d.x + d.y * d.y)
+	if l < 1e-5 do return
+	dir := d / l
+	n := Vec2{-dir.y, dir.x}
+	wide := b.radius * 2.4
+	thin := b.radius * 1.1
+	body := [4]Vec2{b.a + n * wide, tip + n * thin, tip - n * thin, b.a - n * wide}
+	fill(r, v, body[:], with_alpha(col, fade))
+	disc(r, v, b.a, wide, with_alpha(col, fade))
+	disc(r, v, tip, thin, with_alpha(col, fade))
+	core := [4]Vec2{b.a + n * wide * 0.35, tip + n * thin * 0.3, tip - n * thin * 0.3, b.a - n * wide * 0.35}
+	fill(r, v, core[:], with_alpha(charge_light(b.charge), 0.75 * fade))
+	// the hinge pin
+	disc(r, v, b.a, wide * 0.45, with_alpha(NEUTRAL, 0.9 * fade))
+}
+
+TURN_DASH :: 0.5 // world units per dash and gap
+
+// A turn line: a faint dashed line that drifts and breathes, gone once
+// you've crossed it.
+draw_turn :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32) {
+	d := b.b - b.a
+	l := math.sqrt(d.x * d.x + d.y * d.y)
+	if l < 1e-5 do return
+	dir := d / l
+	t := f32(s.time)
+	a := (0.28 + 0.1 * math.sin(t * 2.4)) * fade
+	shift := math.mod(t * 0.6, TURN_DASH * 2)
+	for x := -TURN_DASH * 2 + shift; x < l; x += TURN_DASH * 2 {
+		x0, x1 := max(x, 0), min(x + TURN_DASH, l)
+		if x1 <= x0 do continue
+		box(r, v, b.a + dir * x0, b.a + dir * x1, 0.035, with_alpha(NEUTRAL, a))
 	}
 }
 
