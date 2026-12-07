@@ -30,6 +30,7 @@ Kind :: enum u8 {
 	pole, // a charged (or neutral) disc
 	gate, // a charged segment; exit gates end the Domain
 	hole, // a black hole: pulls whatever your charge; touching the core ends the attempt
+	rail, // a corridor that fires one charge from a to b and the other from b to a; not solid
 }
 
 Role :: enum u8 {
@@ -48,8 +49,8 @@ Body :: struct {
 	role:     Role,   // gates only
 	a, b:     Vec2,   // walls and gates: the segment's ends
 	at:       Vec2,   // poles and holes: the centre
-	radius:   f32,    // disc radius, or half the thickness of a segment; 0 = default
-	strength: f32,    // peak acceleration (charges) or mass (holes); 0 = default
+	radius:   f32,    // disc radius, half the thickness of a segment, or half a rail's width; 0 = default
+	strength: f32,    // peak acceleration (charges), mass (holes), or a rail's push; 0 = default
 	range:    f32,    // reach of the force, from the body's surface; 0 = default
 	next:     string, // exit gates: the Domain it leads to ("" = end of the Level)
 }
@@ -68,6 +69,10 @@ Domain :: struct {
 	// Tap times in seconds from the start of the Domain that solve it. Not
 	// used by the game; tests/domains plays them to prove the Domain works.
 	solution:    []f32,
+	// Optional, for Domains whose last tap is timed: the last tap of the
+	// solution works anywhere from window[0] to window[1] seconds after the
+	// tap before it. The tests check both ends and the middle.
+	window:      [2]f32,
 }
 
 // ---------------------------------------------------------------------------
@@ -76,9 +81,9 @@ Domain :: struct {
 ORB_RADIUS :: 0.35
 
 // Defaults per kind, used where a Domain file leaves the value out.
-DEFAULT_RADIUS   := [Kind]f32{.wall = 0.08, .pole = 0.5, .gate = 0.2, .hole = 0.65}
-DEFAULT_STRENGTH := [Kind]f32{.wall = 30, .pole = 40, .gate = 40, .hole = 140}
-DEFAULT_RANGE    := [Kind]f32{.wall = 3, .pole = 5, .gate = 6, .hole = 9}
+DEFAULT_RADIUS   := [Kind]f32{.wall = 0.08, .pole = 0.5, .gate = 0.2, .hole = 0.65, .rail = 0.6}
+DEFAULT_STRENGTH := [Kind]f32{.wall = 30, .pole = 40, .gate = 40, .hole = 140, .rail = 22}
+DEFAULT_RANGE    := [Kind]f32{.wall = 3, .pole = 5, .gate = 6, .hole = 9, .rail = 0} // rails act only inside
 
 DRAG           :: 0.25 // velocity lost per second, as a fraction (air feel)
 MAX_SPEED      :: 22.0 // units per second; keeps collisions honest and motion readable
@@ -113,6 +118,8 @@ apply_defaults :: proc(f: ^Domain) {
 		if b.radius == 0 do b.radius = DEFAULT_RADIUS[b.kind]
 		if b.strength == 0 do b.strength = DEFAULT_STRENGTH[b.kind]
 		if b.range == 0 do b.range = DEFAULT_RANGE[b.kind]
+		// A rail's charge names what it fires from a to b; it is never neutral.
+		if b.kind == .rail && b.charge == .neutral do b.charge = .pos
 	}
 }
 
@@ -204,7 +211,7 @@ closest_on_segment :: proc(p, a, b: Vec2) -> Vec2 {
 surface :: proc(b: Body, p: Vec2) -> (dist: f32, n: Vec2) {
 	q: Vec2
 	switch b.kind {
-	case .wall, .gate: q = closest_on_segment(p, b.a, b.b)
+	case .wall, .gate, .rail: q = closest_on_segment(p, b.a, b.b)
 	case .pole, .hole: q = b.at
 	}
 	d := p - q
@@ -214,7 +221,25 @@ surface :: proc(b: Body, p: Vec2) -> (dist: f32, n: Vec2) {
 }
 
 solid :: proc(b: Body) -> bool {
-	return b.kind != .hole
+	return b.kind != .hole && b.kind != .rail
+}
+
+// A rail's push on charge c at p: a constant acceleration along the rail
+// while the orb's centre is inside it (between its ends, within `radius` of
+// its centre line), zero outside. Things of the rail's charge go from a to b,
+// the opposite charge from b to a, so flipping reverses it. It is constant,
+// not fading, so the whole length of the rail adds speed: a railgun.
+rail_push :: proc(b: Body, p: Vec2, c: Charge) -> Vec2 {
+	ab := b.b - b.a
+	l := linalg.length(ab)
+	if l < 1e-5 do return {}
+	dir := ab / l
+	rel := p - b.a
+	along := linalg.dot(rel, dir)
+	if along < 0 || along > l do return {}
+	across := rel.x * dir.y - rel.y * dir.x
+	if abs(across) > b.radius do return {}
+	return dir * (b.strength * sign(c) * sign(b.charge))
 }
 
 // The orb's acceleration at p with charge c. Charged bodies push or pull
@@ -232,6 +257,10 @@ accel :: proc(f: ^Domain, p: Vec2, c: Charge) -> Vec2 {
 			if r < 1e-4 || r > b.range do continue
 			fade := 1 - smoothstep(b.range * 0.6, b.range, r)
 			a += d / r * (b.strength / (r * r + HOLE_SOFTENING * HOLE_SOFTENING)) * fade
+			continue
+		}
+		if b.kind == .rail {
+			a += rail_push(b, p, c)
 			continue
 		}
 		if b.charge == .neutral do continue
@@ -356,7 +385,7 @@ step :: proc(s: ^Sim) -> Event {
 				s.gate = i
 				return .Consumed
 			}
-		case .wall, .pole:
+		case .wall, .pole, .rail:
 		}
 	}
 	return .None

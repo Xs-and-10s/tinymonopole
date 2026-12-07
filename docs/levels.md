@@ -57,6 +57,7 @@ small margin. The Domain's edges are always solid neutral walls.
 | `start`       | `{at, charge}`           | Where the orb starts and its polarity (`pos` or `neg`). Put it touching the entry gate. |
 | `bodies`      | list                     | Everything in the Domain.                                                               |
 | `solution`    | list of seconds          | Tap times that finish it. Tests only.                                                   |
+| `window`      | `[from, to]` seconds     | Optional. The last tap of `solution` works anywhere this long after the tap before it. Tests check it. |
 
 ### Bodies
 
@@ -64,13 +65,13 @@ Every body has a `kind`. Keys left out take the kind's default.
 
 | Key        | Applies to       | Meaning                                                                        |
 |------------|------------------|--------------------------------------------------------------------------------|
-| `kind`     | all              | `wall`, `pole`, `gate`, `hole`                                                 |
-| `charge`   | wall, pole, gate | `pos`, `neg`, or `neutral` (default). Gates must be charged.                   |
-| `a`, `b`   | wall, gate       | The segment's two ends.                                                        |
+| `kind`     | all              | `wall`, `pole`, `gate`, `hole`, `rail`                                         |
+| `charge`   | wall, pole, gate, rail | `pos`, `neg`, or `neutral` (default). Gates must be charged. Rails: the charge fired from `a` to `b` (default `pos`); the other charge goes from `b` to `a`. |
+| `a`, `b`   | wall, gate, rail | The segment's two ends (a rail's centre line).                                 |
 | `at`       | pole, hole       | Centre.                                                                        |
-| `radius`   | all              | Disc radius, or half a segment's thickness. Holes: the core you mustn't touch. |
-| `strength` | all              | Peak acceleration at contact (charges), or mass (holes).                       |
-| `range`    | all              | How far the body's field reaches, from its surface to the orb's edge.          |
+| `radius`   | all              | Disc radius, or half a segment's thickness. Holes: the core you mustn't touch. Rails: half the bed's width. |
+| `strength` | all              | Peak acceleration at contact (charges), mass (holes), or a rail's constant push. |
+| `range`    | all but rail     | How far the body's field reaches, from its surface to the orb's edge.          |
 | `role`     | gate             | `exit` (default) or `entry` (the gate you came in by; a charged wall).         |
 | `next`     | exit gate        | Id of the Domain it leads to. Empty: back to the start of the slice.           |
 
@@ -82,11 +83,15 @@ Defaults:
 | pole | 0.5    | 40       | 5     |
 | gate | 0.2    | 40       | 6     |
 | hole | 0.65   | 140      | 9     |
+| rail | 0.6    | 22       | (none: acts only inside its bed) |
+
+A rail is not solid and has no walls of its own: line it with neutral walls,
+and close one end with a gate or wall if it should pin you.
 
 ## Growing the format
 
-New kinds from the Level 1 sketches would slot in as new `kind` values with
-their own keys: `rail` (`a`, `b`, `width`, `strength`), `flipper` (`at`,
+New kinds from the Level 1 sketches slot in as new `kind` values with
+their own keys, as `rail` did: `flipper` (`at`,
 `angle`, `length`, `charge`), and a `turn` trigger (`a`, `b`,
 `orientation`). If a Level ever wants a visual editor, this format is
 simple enough to export to from one.

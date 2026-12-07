@@ -136,12 +136,12 @@ On Linux (Odin dev-2026-12, SDL 3.4.20 built from source), 2026-12-06:
 
 - `odin check src -vet -strict-style` passes for desktop, and for
   `-target:darwin_arm64` with `-subtarget:iphone` and `iphonesimulator`.
-- `odin test tests/domains` passes: 1.1 and 1.2 are solvable with one tap at
-  any time (up to 60 s in), not solvable by waiting, and an idle orb stays
-  put.
+- `odin test tests/domains` passes: 1.1, 1.2 and 1.3 are solvable with one
+  tap at any time (up to 60 s in), 1.4 with a second tap anywhere in its
+  window, none is solvable by waiting, and an idle orb stays put.
 - `scripts/run_desktop.sh` builds and runs (offscreen driver), including
   hot reload of a Domain file.
-- Frames of 1.1, 1.2 and the turn between them were rendered with
+- Frames of 1.1 to 1.4 and the turns between them were rendered with
   `tools/shot` and checked by eye.
 
 Not yet verified: a macOS desktop window, the iOS simulator, an iPhone. The
