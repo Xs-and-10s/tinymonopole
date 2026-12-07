@@ -19,7 +19,7 @@
     // too slow out of the rail and this has you
     { kind: "hole", at: [15, 5], strength: 200 },
     // the way out: positive, so pass through it negative
-    { kind: "gate", charge: "pos", a: [20, 0.8], b: [20, 4.8] },
+    { kind: "gate", charge: "pos", a: [20, 0.8], b: [20, 4.8], next: "1.4" },
   ],
   solution: [0.5],
 }

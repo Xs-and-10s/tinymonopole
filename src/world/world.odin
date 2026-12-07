@@ -69,6 +69,10 @@ Domain :: struct {
 	// Tap times in seconds from the start of the Domain that solve it. Not
 	// used by the game; tests/domains plays them to prove the Domain works.
 	solution:    []f32,
+	// Optional, for Domains whose last tap is timed: the last tap of the
+	// solution works anywhere from window[0] to window[1] seconds after the
+	// tap before it. The tests check both ends and the middle.
+	window:      [2]f32,
 }
 
 // ---------------------------------------------------------------------------

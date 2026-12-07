@@ -106,3 +106,29 @@ rail_fires_both_ways :: proc(t: ^testing.T) {
 	testing.expect_value(t, world.rail_push(r, {5, 1.5}, .neg), world.Vec2{})  // beside it
 	testing.expect_value(t, world.rail_push(r, {10.5, 0}, .neg), world.Vec2{}) // past its end
 }
+
+// Domains with a timed last tap: it must work across the whole `window`
+// after the tap before it, however long you waited to make that tap, and
+// leaving it out must not finish the Domain.
+@(test)
+timed_taps_have_a_window :: proc(t: ^testing.T) {
+	domains := load_all(t)
+	for &f in domains {
+		w := f.window
+		if w[1] <= 0 do continue
+		n := len(f.solution)
+		testing.expectf(t, n >= 2 && w[0] < w[1], "%s: window %v needs a solution of 2+ taps", f.id, w)
+		if n < 2 do continue
+		without := world.play(&f, f.solution[:n - 1], 15)
+		testing.expectf(t, without.event != .Exit, "%s: finished without its last tap", f.id)
+		for wait in ([]f32{0, 3.5}) {
+			for k in 0 ..= 4 {
+				taps := make([]f32, n, context.temp_allocator)
+				for tap, i in f.solution do taps[i] = tap + wait
+				taps[n - 1] = taps[n - 2] + w[0] + (w[1] - w[0]) * f32(k) / 4
+				out := world.play(&f, taps, taps[n - 1] + 12)
+				testing.expectf(t, out.event == .Exit, "%s: taps %v ended with %v", f.id, taps, out.event)
+			}
+		}
+	}
+}

@@ -1,0 +1,26 @@
+// Domain 1.4: "Changeover". You come out of 1.3's gate negative, at the
+// bottom. One tap and the rail fires you up, orange, at an orange gate that
+// would throw you into the black hole. Tap again once you're off the rail:
+// blue, the gate pulls you in. Tap too early, still deep in the rail, and it
+// drags you back to the start to try again.
+{
+  id: "1.4",
+  orientation: "portrait",
+  size: [9.5, 20],
+  start: { at: [6.7, 19.45], charge: "neg" },
+  bodies: [
+    // 1.3's exit gate, now behind you (bottom edge)
+    { kind: "gate", role: "entry", charge: "pos", a: [4.7, 20], b: [8.7, 20] },
+    // the rail: fires positive up (a to b), negative back down
+    { kind: "rail", charge: "pos", a: [6.7, 20], b: [6.7, 13], radius: 2.0 },
+    { kind: "wall", a: [4.7, 13], b: [4.7, 19.92] },
+    { kind: "wall", a: [8.7, 13], b: [8.7, 19.92] },
+    // where you go if you're still orange when you reach the gate
+    { kind: "hole", at: [2.3, 7], range: 6 },
+    // the way out, across the top right corner and angled so that while it
+    // repels you it bats you toward the hole. Positive: pass through it blue.
+    { kind: "gate", charge: "pos", a: [3.5, 0], b: [9.5, 3] },
+  ],
+  solution: [0.5, 1.2],
+  window: [0.35, 1.1], // the second tap works 0.35-1.1 s after the first
+}

@@ -214,21 +214,31 @@ and hit the positive gate on the right edge. Teaches: rails, and that a
 rail's direction is yours to choose. One tap; timing doesn't matter. A
 second tap is punished: flip back to orange in flight and the rail brakes
 you, the exit gate pushes you away, and the hole takes you. That sets up
-1.4, where the second tap is the point.
+1.4, where the second tap is the point. (Mark considered making 1.3 itself
+need a mid-flight tap; on 2026-12-07 he chose to keep 1.3 one tap and put
+that in 1.4, so each Domain introduces one idea.)
 
 Possible later variant (Mark's idea, not built): charged rail *walls* that
 pull an orb of the right charge forward faster and faster, instead of a
 charge-gradient bed. They could combine with this rail; to be playtested
 against this version first.
 
+**1.4 "Changeover" (portrait).** You arrive at the bottom through 1.3's
+positive gate, blue, pinned in a rail that fires orange up and blue down.
+The exit is an *orange* gate slanted across the top right corner, and a
+black hole waits on the left. The first tap turns you orange and fires you
+up at the gate. Do nothing more and the gate bats you down-left into the
+hole. Tap again once you're off the rail and you turn blue, so the gate pulls
+you in instead (Mark's idea, 2026-12-07: the mid-flight tap is required and
+the hole is the price of missing it). The window is forgiving: the second
+tap works anywhere from 0.35 s to 1.1 s after the first, which is the whole
+flight. Tapping straight away, deep in the rail, makes the rail drag you
+back to the start to try again. Teaches: timing, and that a second tap
+matters. Two taps.
+
 ### Sketches (not built)
 
 New body kinds these need are marked *new*.
-
-**1.4 "Changeover" (portrait).** A rail fires you up toward a gate of the
-*same* charge the rail needs you to be. Flip after leaving the rail, not
-before (flip early and the rail drags you back). First Domain where timing
-matters, with a forgiving window, and where a second tap matters. Two taps.
 
 **1.5 "Bumpers" (landscape).** Neutral blocks hide a straight line to the
 gate; orange and blue *poles* (pinball bumpers) sit around them. Your

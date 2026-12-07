@@ -57,6 +57,7 @@ small margin. The Domain's edges are always solid neutral walls.
 | `start`       | `{at, charge}`           | Where the orb starts and its polarity (`pos` or `neg`). Put it touching the entry gate. |
 | `bodies`      | list                     | Everything in the Domain.                                                               |
 | `solution`    | list of seconds          | Tap times that finish it. Tests only.                                                   |
+| `window`      | `[from, to]` seconds     | Optional. The last tap of `solution` works anywhere this long after the tap before it. Tests check it. |
 
 ### Bodies
 
