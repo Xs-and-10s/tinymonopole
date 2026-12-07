@@ -372,6 +372,12 @@ something hard, and they are where mistakes cost lives:
 - **More taps, tighter windows.** 3, 3 and 5 taps. A timed tap's window
   aims for 0.25 to 0.4 s (Level 1's were 0.4 to 0.75 s), never under
   0.25 s, because a tap on a phone isn't frame-exact.
+- **Checkpoint at 1.9** (Mark, 2026-12-07). Lose your last life in 1.9,
+  1.10 or 1.11 and you restart at 1.9 with 3 lives, not at 1.1, so running
+  out doesn't mean replaying the tutorial. Arriving at 1.9 from 1.8 also
+  refills lives. Engine: a Domain can be marked a checkpoint (`checkpoint:
+  true`), and the last-life rule sends you to the latest checkpoint passed
+  in the Level, else its first Domain.
 - **Safe places to think.** Every Domain still has spots where you rest
   and can wait as long as you like (clinging to a bumper, sitting at a
   flipper's tip). Only the moves between them are timed, so it's hard but
@@ -514,7 +520,9 @@ end and a negative exit gate at its far left end.
 3. **A window per timed tap.** `window` covers only the last tap now;
    1.10 and 1.11 have a hard tap in the middle. Proposed: `windows`, a
    list with one `[from, to]` (or `null` for untimed) per tap.
-4. **1.8's exit** leads to 1.9 instead of back to 1.1, and 1.11's exit
+4. **Checkpoints**: the `checkpoint` key above, and the flow tests
+   extended to cover it.
+5. **1.8's exit** leads to 1.9 instead of back to 1.1, and 1.11's exit
    takes over the loop back to Level 1's start (refilling lives).
 
 Nothing else is needed: the camera stays as it is (each Domain fits the
@@ -548,11 +556,6 @@ kept portable; see README), accelerometer-based landscape side.
    from 1.9 on?
 6. **Approve the hard Domains** (1.9 "Drain", 1.10 "Relay", 1.11
    "Horizon")? Any to drop, swap or reorder before they're built?
-7. **Where you restart after the last life.** Today that's the first
-   Domain of the Level (1.1). With 1.9 to 1.11 added, a player who runs
-   out in 1.11 replays all of 1.1 to 1.10. Options: keep that (the
-   stakes are real), or make 1.9 a checkpoint (lose the last life in 1.9
-   to 1.11 and you restart at 1.9 with 3 lives). Recommended: the
-   checkpoint, because 1.1 to 1.8 take under a minute but are pure
-   tutorial, and replaying them punishes without teaching.
+7. ~~Where you restart after the last life.~~ Decided 2026-12-07: 1.9 is
+   a checkpoint (see the hard-Domain proposal).
 5. **End of the slice** loops back to 1.1 with no end card. Fine for now?
