@@ -45,15 +45,15 @@ haptic_bounce :: proc(s: ^State, loud: f32, charged: bool) {
 	if s.time - s.last_bounce_haptic < HAPTIC_BOUNCE_GAP do return
 	s.last_bounce_haptic = s.time
 	if charged {
-		haptic(s, 0.3 + 0.5 * loud, 0.35) // a softer boing
+		haptic(s, 0.37 + 0.6 * loud, 0.35) // a softer boing
 	} else {
-		haptic(s, 0.2 + 0.6 * loud, 0.8) // a crisp tick
+		haptic(s, 0.25 + 0.72 * loud, 0.8) // a crisp tick
 	}
 }
 
 // A flipper's kick, harder nearer the tip (`reach` 0..1).
 haptic_kick :: proc(s: ^State, reach: f32) {
-	haptic(s, 0.6 + 0.4 * reach, 0.55)
+	haptic(s, 0.75 + 0.25 * reach, 0.55)
 }
 
 // The app takes this frame's haptics (and the queue empties).
@@ -64,8 +64,9 @@ take_haptics :: proc(s: ^State) -> []Haptic {
 }
 
 // The black hole rumble: how hard, 0..1, at full closeness and speed.
-// The lightest bounce tap is 0.2.
-RUMBLE_HAPTIC_MAX :: 0.16
+// The lightest bounce tap is 0.25. (All raised about 22% after Mark's
+// first playtest, 2026-12-07.)
+RUMBLE_HAPTIC_MAX :: 0.2
 // Below this much of the signal there's no rumble at all.
 RUMBLE_HAPTIC_FLOOR :: 0.12
 RUMBLE_SHARPNESS :: 0.1 // low and soft

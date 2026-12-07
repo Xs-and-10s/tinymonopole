@@ -778,15 +778,15 @@ like the title, along the Domain (`src/game/end_card.odin`):
 ## Haptics
 
 Started 2026-12-07 (`src/game/haptics.odin`; iOS side `ios/haptics.m`, Core
-Haptics, since SDL3 has no phone haptics on iOS). **(provisional: amounts
-pending Mark's playtest)**
+Haptics, since SDL3 has no phone haptics on iOS). Mark's first playtest (2026-12-07): about 22% stronger
+than first tuned, as below.
 
 | Moment | What you feel |
 |---|---|
-| Bounce off a wall | A crisp tick, as hard as the hit (intensity 0.2 to 0.8, same threshold and loudness as the tick sound), at most one per 0.05 s so rolling along a wall doesn't hum |
-| Bounce off something charged | A softer, duller tap (0.3 to 0.8) |
-| Flipper kick | A firm tap, 0.6 to 1, harder nearer the tip |
-| Close pass by a black hole (Mark, 2026-12-07) | A faint, low continuous rumble that follows the audio rush (closeness times speed), weighted again by closeness so only close passes count: peaks about 0.15 on 1.2's slingshot, 0.11 on 1.3 and 1.7, barely there elsewhere. Always below the lightest bounce tap |
+| Bounce off a wall | A crisp tick, as hard as the hit (intensity 0.25 to 0.97, same threshold and loudness as the tick sound), at most one per 0.05 s so rolling along a wall doesn't hum |
+| Bounce off something charged | A softer, duller tap (0.37 to 0.97) |
+| Flipper kick | A firm tap, 0.75 to 1, harder nearer the tip |
+| Close pass by a black hole (Mark, 2026-12-07) | A faint, low continuous rumble that follows the audio rush (closeness times speed), weighted again by closeness so only close passes count: peaks about 0.19 on 1.2's slingshot, 0.14 on 1.3 and 1.7, barely there elsewhere. Always below the lightest bounce tap |
 
 - Like the rest of the juice, haptics never touch the simulation.
 - Knobs in `playtest.json5`: `haptics` (on/off), `haptic_strength` (0 to 2),

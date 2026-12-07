@@ -228,7 +228,7 @@ haptics_on_kicks_and_near_holes :: proc(t: ^testing.T) {
 	taps, hardest, _ := run(t, "1.7", on)
 	testing.expect(t, taps > 0 && hardest >= 0.6, "1.7's kick should buzz")
 	_, _, rumble := run(t, "1.2", on)
-	testing.expectf(t, rumble > 0.05 && rumble < 0.2, "1.2's slingshot rumble %v", rumble)
+	testing.expectf(t, rumble > 0.05 && rumble < 0.25, "1.2's slingshot rumble %v", rumble)
 
 	off := on
 	off.haptics = false
