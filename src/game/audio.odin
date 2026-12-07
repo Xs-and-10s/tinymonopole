@@ -61,7 +61,11 @@ TURN_PITCH       :: 0.7  // everything drops this much while a turn slows time
 
 // Layer loudness (the layers are quiet: they sit under the one-shots).
 HUM_GAIN    :: 0.06
-RUMBLE_GAIN :: 0.12
+RUMBLE_GAIN :: 0.2  // Mark: louder (2026-12-07)
+// Rushing air when you fly past a black hole fast (the slingshot in 1.2):
+// band noise, louder and brighter with closeness times speed.
+RUSH_GAIN   :: 0.35
+RUSH_SPEED  :: 10.0 // units/s for a full rush
 // The rumble is heard this many times further out than the hole's field
 // reaches (Mark: hear it from further away, 2026-12-07).
 RUMBLE_REACH :: 1.6
@@ -112,6 +116,7 @@ Layer_Source :: struct {
 	charge:  world.Charge,
 	hum:     f32, // 0..1: how close an exit gate that pulls you is
 	rumble:  f32, // 0..1: how close the nearest black hole is
+	rush:    f32, // 0..1: closeness to a black hole times speed
 	buzz:    f32, // 0..1: on a rail, by speed; 0 off it
 }
 
@@ -128,6 +133,8 @@ Audio :: struct {
 
 	hum, rumble, buzz: Layer,
 	noise_lp:          f32,
+	rush_lp, rush_lp2: f32,
+	rush_gain:         f32,
 
 	master: f32, // fades toward its target, so muting doesn't click
 	buf:    [AUDIO_CHUNK]f32,
@@ -199,7 +206,9 @@ layer_source :: proc(s: ^State) -> Layer_Source {
 			src.hum = max(src.hum, 1 - clamp((dist - world.ORB_RADIUS) / max(b.range, 0.01), 0, 1))
 		case .hole:
 			d := linalg.length(s.sim.pos - b.at) - b.radius
-			src.rumble = max(src.rumble, 1 - clamp(d / max(b.range * RUMBLE_REACH, 0.01), 0, 1))
+			near := 1 - clamp(d / max(b.range * RUMBLE_REACH, 0.01), 0, 1)
+			src.rumble = max(src.rumble, near)
+			src.rush = max(src.rush, near * clamp(linalg.length(s.sim.vel) / RUSH_SPEED, 0, 1))
 		case .rail:
 			if linalg.length(world.rail_push(b, s.sim.pos, s.sim.charge)) > 0 {
 				src.buzz = max(src.buzz, clamp(linalg.length(s.sim.vel) / 14, 0.15, 1))
@@ -225,6 +234,7 @@ audio_pump :: proc(a: ^Audio, s: ^State) {
 	src := layer_source(s)
 	src.hum *= sfx_gain
 	src.rumble *= sfx_gain
+	src.rush *= sfx_gain
 	src.buzz *= sfx_gain
 	master: f32 = s.settings.mute ? 0 : s.settings.volume
 	ahead := c.int(AUDIO_AHEAD * AUDIO_RATE * size_of(f32))
@@ -257,6 +267,8 @@ synth :: proc(a: ^Audio, src: Layer_Source, target_master: f32) {
 	hum_freq := (pos ? 330 : 165) * math.pow(2, src.hum) * src.pitch
 	rumble_target := src.playing ? RUMBLE_GAIN * src.rumble * src.rumble : 0
 	rumble_freq := (38 + 30 * src.rumble) * src.pitch
+	rush_target := src.playing ? RUSH_GAIN * src.rush * src.rush : 0
+	rush_k := (0.02 + 0.12 * src.rush) * src.pitch
 	buzz_target := src.playing ? BUZZ_GAIN * min(src.buzz * 4, 1) : 0
 	buzz_freq := (pos ? 110 : 82) * (1 + src.buzz) * src.pitch
 
@@ -282,6 +294,14 @@ synth :: proc(a: ^Audio, src: Layer_Source, target_master: f32) {
 			a.rumble.phase = math.mod(a.rumble.phase + rumble_freq / AUDIO_RATE, 1)
 			a.noise_lp += (rand.float32_range(-1, 1) - a.noise_lp) * 0.02
 			v += (math.sin(a.rumble.phase * math.TAU) + a.noise_lp * 3) * a.rumble.gain
+		}
+
+		// Rush: noise through a band that opens as you go faster and closer.
+		a.rush_gain += (rush_target - a.rush_gain) * glide
+		if a.rush_gain > 1e-5 {
+			a.rush_lp += (rand.float32_range(-1, 1) - a.rush_lp) * rush_k
+			a.rush_lp2 += (a.rush_lp - a.rush_lp2) * rush_k * 0.3
+			v += (a.rush_lp - a.rush_lp2) * 4 * a.rush_gain
 		}
 
 		// Rail buzz: a low-passed saw.

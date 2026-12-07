@@ -688,7 +688,7 @@ Sound carries polarity the way colour does: positive is higher and brighter
 | Charged pole (bumper) bounce   | Springy "boing"                                              |
 | Flipper kick                   | Thwack, louder the nearer the tip                            |
 | On a rail                      | Live buzz, pitch rising with speed                           |
-| Near a black hole              | Live low rumble, swelling as you near it, from 1.6× its range |
+| Near a black hole              | Live low rumble, swelling as you near it, from 1.6× its range; plus a rush of air as you fly past fast |
 | Into a black hole              | Falling "wah" into a thump                                   |
 | Off an open edge               | Falling whistle                                              |
 | Last life lost                 | Slow four-note fall, just after the above                    |
