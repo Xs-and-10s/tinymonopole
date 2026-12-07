@@ -253,9 +253,7 @@ you back to the gate you came in by, to start again.
 The sketch had orange *and* blue bumpers, with your colour choosing a route
 round the block or into a dead end. In the simulation a second, orange
 bumper pulled the orb off the good line from almost every position, and the
-outcome swung wildly with a tap's timing, so 1.5 has a single bumper.
-**(provisional: Mark to decide whether the two-bumper fork comes back,
-here or in a later Domain)**
+outcome swung wildly with a tap's timing, so 1.5 has a single bumper. Mark chose (2026-12-07) to keep one bumper.
 
 **1.6 "Orbit" (portrait).** You arrive on the right edge through 1.5's
 positive gate, blue. A big blue pole sits in the middle (strength 150 and
@@ -308,5 +306,3 @@ kept portable; see README), accelerometer-based landscape side.
 4. **Edges.** Domain edges are solid neutral walls. Alternatively, leaving the
    Domain could restart it, which allows more open-looking Domains.
 5. **End of the slice** loops back to 1.1 with no end card. Fine for now?
-6. **1.5's bumpers.** 1.5 has one blue bumper instead of the sketched
-   orange-and-blue fork (see 1.5 above). Keep it, or bring the fork back?
