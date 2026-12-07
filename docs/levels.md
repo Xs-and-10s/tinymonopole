@@ -59,6 +59,7 @@ small margin. The Domain's edges are always solid neutral walls.
 | `bodies`      | list                     | Everything in the Domain.                                                               |
 | `solution`    | list of seconds          | Tap times that finish it. Tests only.                                                   |
 | `window`      | `[from, to]` seconds     | Optional. The last tap of `solution` works anywhere this long after the tap before it. Tests check it. |
+| `windows`     | list of `[from, to]`     | Optional, one per `solution` tap (`[0, 0]` for untimed). Tap *i* works anywhere this long after tap *i-1*, the later taps keeping their gaps. Tests check each. |
 | `fails`       | list of tap lists        | Optional. Mistakes the Domain punishes: each tap sequence must cost a life (black hole or open edge). Tests check it. |
 | `checkpoint`  | bool                     | Optional. Losing your last life here, or in a later Domain of the same Level, restarts you here instead of at the Level's first Domain. Arriving here refills lives. |
 

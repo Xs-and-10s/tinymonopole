@@ -1,0 +1,49 @@
+// Domain 1.10: "Relay", the second hard Domain. Rails, a bridge with no
+// walls above or below it, and two quick timed taps.
+//
+// You come out of 1.9's gate orange, on the top edge, pinned in a short rail
+// that fires blue down. Tap: blue, the rail fires you down, the slanted wall
+// below throws you left, and you cross the bridge, between an orange pole
+// over the open top and a black hole on the open bottom. As you reach the
+// far side, tap: orange, so the rail up the left side fires you up (as blue
+// it pushes you down). Then tap again right away, 0.15 to 0.35 s later:
+// blue, and the positive exit in the top left corner pulls you in. Stay
+// orange and the exit throws you back over the bridge and out; swap too
+// early and the pole and the hole take you; too late and you bounce back
+// across the bridge with no speed.
+{
+  id: "1.10",
+  orientation: "landscape",
+  size: [20, 9.5],
+  start: { at: [11.75, 0.55], charge: "pos" },
+  bodies: [
+    // 1.9's exit gate, now behind you (top edge)
+    { kind: "gate", role: "entry", charge: "neg", a: [10, 0], b: [13.5, 0] },
+    // the first rail: fires negative down (a to b), positive back up into the gate
+    { kind: "rail", charge: "neg", a: [11.75, 0], b: [11.75, 4.5], radius: 1 },
+    { kind: "wall", a: [10.6, 0.08], b: [10.6, 4.5] },
+    { kind: "wall", a: [12.9, 0.08], b: [12.9, 4.5] },
+    // throws you left across the bridge
+    { kind: "wall", a: [8.59, 9.35], b: [13.26, 5.57] },
+    // the bridge: open above and below
+    { kind: "void", a: [3.5, 0], b: [9.5, 0] },
+    { kind: "void", a: [3.5, 9.5], b: [9.5, 9.5] },
+    { kind: "pole", charge: "pos", at: [6.02, 0.26], strength: 40.44, range: 4 },
+    { kind: "hole", at: [7.55, 9.42], range: 3.97 },
+    // the far side: a corner wall, and the second rail, which fires positive up
+    { kind: "wall", a: [0, 5.54], b: [2.62, 9.5] },
+    { kind: "rail", charge: "pos", a: [1.29, 7.93], b: [1.68, 2.26], radius: 1.23 },
+    // the way out: positive, so pass through it blue
+    { kind: "gate", charge: "pos", a: [0.2, 0], b: [3.4, 0], range: 3.25 },
+  ],
+  solution: [0.5, 1.72, 1.97],
+  // The second tap works 1.12 to 1.33 s after the first (the third keeping
+  // its 0.25 s gap), and the third 0.15 to 0.35 s after the second.
+  windows: [[0, 0], [1.12, 1.33], [0.15, 0.35]],
+  fails: [
+    [0.5, 1.72],       // no third tap: stay orange
+    [0.5, 1.3, 1.55],  // swap too early, over the bridge
+    [0.5, 2.0, 2.25],  // swap too late
+    [0.5, 1.72, 2.3],  // third tap too late
+  ],
+}

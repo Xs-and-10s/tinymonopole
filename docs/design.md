@@ -114,7 +114,7 @@ The colours carry the rules, so they must read instantly.
     Domain doesn't give one back.
   - Lives refill whenever an exit leads into the first Domain of a Level
     or into a checkpoint. That covers 1.8 to 1.9, and the end of Level 1
-    for now: 1.9's exit loops back to 1.1, which counts as starting Level 1
+    for now: 1.10's exit loops back to 1.1, which counts as starting Level 1
     again, so you get a full 3.
   - The desktop dev keys N and P (skip Domain) refill lives; R (restart)
     doesn't cost one. Neither exists on the phone.
@@ -398,13 +398,45 @@ window and failures survive every coordinate being nudged by up to 0.03.
 The orange flipper is part of the table's shape: its field bends the kick
 toward the exit, and without it every kick misses. The exit's place puts
 1.10's entry on its top edge (landscape x 10 to 13.5), not its left edge
-as sketched below.
+as sketched below. The exit leads to 1.10.
+
+**1.10 "Relay" (landscape).** *The second hard Domain. Combines: rails
+(1.3), a bridge with open edges above and below, black hole (1.2), and two
+quick timed taps (1.4, harder).* You arrive on the top edge through 1.9's
+negative gate, orange, pinned in a short rail that fires blue down. Below
+it a slanted wall points left, across a bridge: the middle of the Domain
+has no wall above or below it, with an orange pole over the open top and a
+black hole on the open bottom. On the far side a corner wall and a rail up
+the left side that fires orange up, and the exit, a *positive* gate, in
+the top left corner.
+
+- *Solution (3 taps).* Tap 1 (any time): blue, the rail fires you down
+  and the slanted wall throws you left across the bridge. Tap 2, as you
+  reach the far side (1.12 to 1.33 s after tap 1): orange, so the left
+  rail fires you up instead of down. Tap 3, right away (0.15 to 0.35 s
+  after tap 2): blue, and the exit pulls you in. Taps 2 and 3 are a quick
+  double tap with its own rhythm, which is what makes it hard.
+- *Failure modes, all a life.* No tap 2: the left rail pushes you down and
+  the hole takes you. Tap 2 too early, over the bridge: the hole. Too
+  late: you bounce back over the bridge and out. Stay orange (no tap 3, or
+  too late): the exit throws you back across the bridge and out the bottom
+  or into the hole. Tests play all four.
+
+How it differs from the sketch: the sketch had an orbit round a big blue
+pole for the third tap. Orbits are chaotic (1.6 and 1.8 needed careful
+sweeps), and the entry moved to the top edge, so the third tap became the
+second half of a double tap into the exit instead. The orange pole over
+the bridge mostly matters for early swaps. Like 1.9, the layout came from
+a search in the simulation and keeps both windows when every coordinate
+is nudged by up to 0.03. The right third of the Domain is empty because
+the entry has to sit where 1.9's exit was. 1.10's exit loops back to 1.1
+for now; 1.11 would start from the top left corner of the screen.
 
 ### Proposed: the hard end of Level 1
 
 **Status: sketch, approved by Mark 2026-12-07 to build one at a time. 1.9
-is built (see "1.9 "Pinball"" above, which replaces the 1.9 sketch here);
-1.10 and 1.11 are not.**
+and 1.10 are built (see "1.9 "Pinball"" and "1.10 "Relay"" above, which
+replace their sketches here); 1.11 is not.**
 Layouts, numbers and windows are targets; as with 1.5 and 1.7, the
 simulation will move things, and anything that turns chaotic gets
 simplified before it's committed.
@@ -551,8 +583,8 @@ end and a negative exit gate at its far left end.
   shows off the turn once more.
 
 **Engine support.** Built with 1.9: 1 (open edges), 2 (`fails`), 4
-(checkpoints) and 5 (1.8 leads to 1.9; for now 1.9's exit loops back to
-1.1). Not built yet: 3 (`windows`), which 1.10 needs.
+(checkpoints) and 5 (1.8 leads to 1.9; for now 1.10's exit loops back to
+1.1). Built with 1.10: 3 (`windows`, with `[0, 0]` for an untimed tap).
 
 1. **Open edges.** A new body kind, `void`: a segment lying on an edge of
    the region in play, where that edge has no wall. Its validator checks

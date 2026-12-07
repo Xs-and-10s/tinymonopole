@@ -30,7 +30,7 @@
     { kind: "flipper", charge: "pos", a: [4.7, 16.18], b: [3.37, 17.55] },
     // the way out: negative, so pass through it orange. A short range, so
     // it only pulls you in from close by.
-    { kind: "gate", charge: "neg", a: [9.5, 10], b: [9.5, 13.5], range: 1.5 },
+    { kind: "gate", charge: "neg", a: [9.5, 10], b: [9.5, 13.5], range: 1.5, next: "1.10" },
     // the open corner
     { kind: "void", a: [0, 0], b: [3, 0] },
     { kind: "void", a: [0, 0], b: [0, 6] },

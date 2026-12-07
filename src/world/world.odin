@@ -89,6 +89,11 @@ Domain :: struct {
 	// solution works anywhere from window[0] to window[1] seconds after the
 	// tap before it. The tests check both ends and the middle.
 	window:      [2]f32,
+	// Optional, for Domains with timed taps before the last: one [from, to]
+	// per tap of the solution ([0, 0] for an untimed tap). Tap i works
+	// anywhere from `from` to `to` seconds after tap i-1, with the taps after
+	// it keeping their gaps. The tests check both ends and the middle.
+	windows:     [][2]f32,
 	// Optional: tap sequences that must cost a life (a black hole or an open
 	// edge). Tests play each one; they pin down the Domain's failure modes.
 	fails:       [][]f32,
@@ -174,6 +179,9 @@ validate :: proc(f: ^Domain) -> string {
 		}
 	}
 	if exits == 0 do return fmt.tprintf("%s: no exit gate", f.id)
+	if len(f.windows) > 0 && len(f.windows) != len(f.solution) {
+		return fmt.tprintf("%s: windows has %d entries for %d solution taps", f.id, len(f.windows), len(f.solution))
+	}
 	return ""
 }
 
