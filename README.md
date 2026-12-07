@@ -147,6 +147,9 @@ Pick any iPhone simulator and press Run. Click to tap.
 2. `cd ios && xcodegen generate`, then open the project.
 3. Pick the phone as the run destination and press Run.
 
+**TestFlight:** see [docs/testflight.md](docs/testflight.md) for archiving,
+uploading and inviting testers.
+
 Re-run `xcodegen generate` after editing `project.yml`. Xcode doesn't see
 your shell `PATH`: if the build says odin isn't found, create
 `ios/local.env` (git-ignored) containing `ODIN=/path/to/odin`.

@@ -20,6 +20,8 @@ targets:
     sources:
       - path: main.c
       - path: haptics.m                   # Core Haptics (src/haptics.odin)
+      - path: Assets.xcassets             # the app icon (provisional)
+      - path: PrivacyInfo.xcprivacy       # privacy manifest: required for TestFlight uploads
 
     preBuildScripts:
       - name: Build Odin library
@@ -37,6 +39,13 @@ targets:
       path: Info.plist                    # generated from the properties below
       properties:
         CFBundleDisplayName: Tiny Monopole
+        # Version shown in TestFlight, and the build number, which must go up
+        # with every upload (set in settings below; see docs/testflight.md).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # No encryption beyond what iOS itself provides: skips the export
+        # compliance question on every upload.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}                # full-screen launch without a storyboard
         UIRequiresFullScreen: true
         UIStatusBarHidden: true
@@ -51,6 +60,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xsand10s.tinymonopole
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"        # bump before each TestFlight upload
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"     # iPhone and iPad
         # Link the Odin library the pre-build script just made.
         LIBRARY_SEARCH_PATHS: "$(SRCROOT)/../build/ios/$(PLATFORM_NAME)"
