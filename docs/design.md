@@ -107,8 +107,9 @@ The colours carry the rules, so they must read instantly.
     which counts as starting Level 1 again, so you get a full 3.
   - The desktop dev keys N and P (skip Domain) refill lives; R (restart)
     doesn't cost one. Neither exists on the phone.
-  - There is no score. Stuck detection and going out of bounds costing a
-    life were floated (2026-12-06) but are not built.
+  - There is no score. Stuck detection was floated (2026-12-06) but is
+    not built. Going out of bounds costing a life is proposed for 1.9 to
+    1.11 (see "Proposed: the hard end of Level 1"), not built.
 - After the last Domain of the slice, play continues from 1.1. **(provisional)**
 
 ### Orientation
@@ -334,7 +335,7 @@ side; one was enough, and the space between them only added ways to get
 lost.
 
 **1.8 "Turnabout" (portrait, then landscape).** *New: turn line.* The end
-of Level 1 combines a rail, an orbit and a black hole, and turns the
+of Level 1 as built combines a rail, an orbit and a black hole, and turns the
 screen part way through. The Domain is an L: a portrait column, then a
 landscape strip along the bottom. You arrive on the right edge through
 1.7's positive gate, blue, pinned in a short rail. The first tap turns you
@@ -347,7 +348,192 @@ back to the gate you came in by, or into the black hole in the bottom left
 corner (which also catches you if the orbit decays onto the pole). The
 first lap's window is 0.75 to 1.15 s after the launch; the second lap has
 one too. The exit leads to Level 2, which doesn't exist yet, so for now
-play goes back to the start of Level 1, with lives refilled.
+play goes back to the start of Level 1, with lives refilled. (If the
+proposed 1.9 to 1.11 below are built, 1.8 leads to 1.9 instead.)
+
+### Proposed: the hard end of Level 1 (not built)
+
+**Status: sketch for Mark to approve (2026-12-07). Nothing here is built.**
+Layouts, numbers and windows are targets; as with 1.5 and 1.7, the
+simulation will move things, and anything that turns chaotic gets
+simplified before it's committed.
+
+Domains 1.1 to 1.8 teach one idea each and are forgiving: a mistake almost
+always sends you back to the gate you came in by, for free. That makes
+Level 1 quick and easy, and the 3 lives are rarely touched. Three more
+Domains, 1.9 to 1.11, close Level 1 by combining what you've learned into
+something hard, and they are where mistakes cost lives:
+
+- **They introduce no new body.** Every piece is one you've already met.
+  The new thing is how the pieces combine, and the stakes.
+- **Open edges.** Part of the Domain's edge has no wall. Leave through it
+  and you lose a life, exactly as if a black hole had taken you. This is
+  the only engine addition the three need (see "Engine support" below).
+- **More taps, tighter windows.** 3, 3 and 5 taps. A timed tap's window
+  aims for 0.25 to 0.4 s (Level 1's were 0.4 to 0.75 s), never under
+  0.25 s, because a tap on a phone isn't frame-exact.
+- **Checkpoint at 1.9** (Mark, 2026-12-07). Lose your last life in 1.9,
+  1.10 or 1.11 and you restart at 1.9 with 3 lives, not at 1.1, so running
+  out doesn't mean replaying the tutorial. Arriving at 1.9 from 1.8 also
+  refills lives. Engine: a Domain can be marked a checkpoint (`checkpoint:
+  true`), and the last-life rule sends you to the latest checkpoint passed
+  in the Level, else its first Domain.
+- **Safe places to think.** Every Domain still has spots where you rest
+  and can wait as long as you like (clinging to a bumper, sitting at a
+  flipper's tip). Only the moves between them are timed, so it's hard but
+  never rushed.
+- **Mistakes cost a life, not a reset.** The failure that used to send you
+  back to the entry gate now drops you into a hole or off an open edge.
+  A first-time player should lose about one life per Domain, so 3 lives is
+  tight but fair across the three; that's what playtesting will check.
+
+Orientation keeps alternating: 1.8 ends landscape, 1.9 is portrait, 1.10
+landscape, and 1.11 is portrait then turns landscape for its last move.
+
+```
+1.9 "Drain" (portrait)      1.10 "Relay" (landscape)
+┌[− exit]─[+ entry]┐        ┌──────┐· · · · · · ·┌────[+ exit]───┐
+│                 │        [−]rail 1▶      ●     │      ◉        │
+│                 │        [−]════▶         pole │ rail 2▶  big  │
+│    ●       ◎    │         └──────┘      ◎ hole └───────────────┘
+│  bumper   hole  │                 · · · · · · ·
+│                 │        bridge open above and below
+│╲orange   blue╱  │
+└─╲ · drain · ╱───┘
+
+1.11 "Horizon" (portrait, then landscape after the turn)
+┌[− exit]──────────────────────────╱ orange flipper┐  ← strip
+┄┄┄┄┄┄┄┄┄┄┄┄ turn line ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
+│  ◉ decoy          │
+·            ● O1   ·
+·      ◎ HOLE       ·   (sides open)
+·  ◉ B1             ·
+│   ◀══ rail ══[+ entry]
+└───────────────────┘
+```
+
+(Rough; not to scale. ● orange, ◉ blue, ◎ black hole, · · open edge.)
+
+**1.9 "Drain" (portrait).** *Combines: flippers (1.7), bumpers (1.5),
+black hole (1.2); first open edge.* You arrive at the top through 1.8's
+positive gate, blue. The bottom is a pinball table: an **orange flipper**
+hinged in the bottom left corner and a **blue flipper** in the bottom
+right, tips pointing in, and between the tips the bottom edge is open:
+the drain. Halfway up on the left there's an orange bumper; a small black
+hole sits on the right, and the exit is a *negative* gate on the left of
+the top edge, beside the gate you came in by.
+
+- *Solution (3 taps).* Tap 1: you turn orange, the gate drops you, and
+  the blue flipper catches you and rolls you to its tip. Tap 2 (at the
+  tip, any time): you turn blue, the flipper kicks you up and left, and
+  the orange bumper pulls you in and holds you. Tap 3 (any time): orange,
+  the bumper kicks you up, past the hole's pull, and the blue exit pulls
+  you in.
+- *Failure modes.* Kick before you reach the tip and the kick is too weak:
+  you fall into the drain (a life). The hole bends a kick from the wrong
+  side of the bumper back down toward the flippers.
+- *The skill it adds: the nudge.* A fall isn't lost yet. Each flipper only
+  catches the opposite colour, so if you're dropping toward the orange
+  flipper, tap to be blue and it catches you; toward the blue one, be
+  orange. A good player saves a bad kick with a mid-air tap, which no
+  earlier Domain asks for. This is what makes two flippers worth it here,
+  where 1.7 needed one.
+- The exit's place (portrait x about 1 to 4 on the top edge) puts 1.10's
+  entry on its left edge.
+
+**1.10 "Relay" (landscape).** *Combines: rails (1.3), the mid-flight
+tap (1.4), orbit (1.6), black hole (1.2); open edges top and bottom.* You
+arrive on the left edge, orange, in a rail that fires blue right. The
+middle third of the Domain is a bridge with no walls above or below it: a
+black hole sits on the open bottom edge, an orange pole near the open top.
+On the far side a second rail fires *orange* right (and blue back left),
+and beyond it a big blue pole sits under an orange exit gate on the top
+edge.
+
+- *Solution (3 taps).* Tap 1: blue, rail 1 fires you right at full
+  speed across the bridge; as blue, the orange pole above holds you up
+  against the hole below. Tap 2, mid-flight, just before rail 2: orange,
+  so rail 2 boosts you instead of braking you. Rail 2 hands you into an
+  orbit round the big blue pole. Tap 3, on the right part of a lap: blue,
+  the pole throws you up and the orange exit pulls you in.
+- *Failure modes.* Tap 2 too early: you're orange over the bridge, the
+  orange pole pushes you down and the hole takes you. Too late: rail 2
+  brakes you and throws you back over the bridge with no speed, into the
+  hole or off the bottom. Tap 3 at the wrong point of the orbit: you're
+  flung off the open top edge, or back down into the bridge. A dead orbit
+  decays onto the pole, and from there a tap still gets you a weak, safe
+  launch to try again (as 1.6).
+- *Windows.* Tap 2 about 0.3 s wide (it's the hard one). Tap 3 like 1.6's
+  first lap, then shrinking.
+- This is the 1.4 lesson with teeth: there, missing the second tap dropped
+  you into a hole one Domain after you'd learned it. Here the window is
+  between two bad outcomes.
+
+**1.11 "Horizon" (portrait, then landscape), the end of Level 1.**
+*Combines: everything; the turn (1.8) closes it.* You arrive low on the
+right edge, blue, pinned in a short rail as in 1.8. A big black hole fills
+the middle of the column, and the side edges are open for most of its
+height. Round the hole sit a blue bumper (B1, low left) and an orange
+bumper (O1, upper right). Above them a blue **decoy** pole guards the way
+to a turn line near the top. Past the turn, the screen swings landscape
+and a strip along the top opens out, with an orange flipper at its right
+end and a negative exit gate at its far left end.
+
+- *Solution (5 taps).* Tap 1: orange, the rail fires you left along the
+  bottom and the hole curls you up onto B1, which holds you. Tap 2 (any
+  time): blue, B1 kicks you up and right, a slingshot round the top of the
+  hole onto O1, which holds you. Tap 3 (any time): orange, O1 kicks you up
+  and left toward the decoy. Tap 4, mid-flight: blue, so the decoy pushes
+  you up and over instead of grabbing you; you cross the turn line and the
+  screen turns (in slow motion) to the top strip, where the orange flipper
+  catches you and rolls you to its tip. Tap 5 (at the tip, any time):
+  orange, the flipper kicks you down the strip and the blue exit pulls you
+  in. Level complete.
+- *Failure modes.* Tap 4 too early: the decoy pushes you away sideways,
+  off the open edge. Too late: it pulls you in, and from it the hole takes
+  you. Kicks from the wrong side of a bumper (from hitting it off-centre)
+  go into the hole or off the sides; the layout should make each bumper's
+  catch land you on the right side, so the timed taps are 1 and 4 only
+  (tap 1 just has to be made; tap 4 has the window).
+- *Rhythm.* Kick, hold, kick, hold, kick-dodge, turn, kick: three places
+  to rest and breathe, two moments of real tension, and a payoff that
+  shows off the turn once more.
+
+**Engine support needed.**
+
+1. **Open edges.** A new body kind, `void`: a segment lying on an edge of
+   the region in play, where that edge has no wall. Its validator checks
+   it lies on an edge. Crossing it (the orb's centre past the edge) is a
+   new outcome, `Out`, handled exactly like a black hole: lose a life,
+   restart the Domain or, on the last life, go back to the start of the
+   Level. Looks: the wall stops at a small neutral post on each side of
+   the gap; beyond the gap the starry floor fades to black over about a
+   unit, so "no wall" reads as "nothing there". Leaving shows the orb
+   shrinking and fading as it goes, while the life dot drains (as with a
+   hole). Regions from a turn line can have open edges too (1.11's column
+   sides), so a `void` belongs to whichever region its segment lies on.
+2. **Tests for failure modes.** An optional `fails` list in the Domain
+   file: tap sequences that must cost a life (`[[0.5, 0.6], [0.5, 1.4]]`
+   for "tap 2 too early" and "too late"). The tests play each one and check
+   it ends in a hole or out of bounds. This pins down the failure modes
+   described above, not just the solution.
+3. **A window per timed tap.** `window` covers only the last tap now;
+   1.10 and 1.11 have a hard tap in the middle. Proposed: `windows`, a
+   list with one `[from, to]` (or `null` for untimed) per tap.
+4. **Checkpoints**: the `checkpoint` key above, and the flow tests
+   extended to cover it.
+5. **1.8's exit** leads to 1.9 instead of back to 1.1, and 1.11's exit
+   takes over the loop back to Level 1's start (refilling lives).
+
+Nothing else is needed: the camera stays as it is (each Domain fits the
+screen; 1.11's two parts use the existing turn).
+
+**Later, not in this proposal.** Polish for the slice, which reads as
+"real game" more than more Domains do: sound and haptics on flips, pops,
+gate entry and life loss; a small screen shake and particle burst on gate
+entry; a title screen; and a clear "Level complete" moment after 1.11.
+Then one Domain teasing Level 2 with a new element, to show the game keeps
+growing.
 
 ## Not in the slice yet
 
@@ -364,6 +550,12 @@ kept portable; see README), accelerometer-based landscape side.
 3. **Getting stuck.** Every Domain so far can always be recovered by tapping.
    Do you want a restart gesture anyway (e.g. two-finger tap), knowing it
    breaks "one input"?
-4. **Edges.** Domain edges are solid neutral walls. Alternatively, leaving the
-   Domain could restart it, which allows more open-looking Domains.
+4. **Edges.** Domain edges are solid neutral walls. The proposed 1.9 to
+   1.11 open parts of them, and leaving through an opening costs a life.
+   OK to keep 1.1 to 1.8 fully walled (forgiving), with open edges only
+   from 1.9 on?
+6. **Approve the hard Domains** (1.9 "Drain", 1.10 "Relay", 1.11
+   "Horizon")? Any to drop, swap or reorder before they're built?
+7. ~~Where you restart after the last life.~~ Decided 2026-12-07: 1.9 is
+   a checkpoint (see the hard-Domain proposal).
 5. **End of the slice** loops back to 1.1 with no end card. Fine for now?
