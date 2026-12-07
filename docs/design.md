@@ -42,15 +42,16 @@ The colours carry the rules, so they must read instantly.
 | Rail         | faint bed with two lanes of drifting chevrons, orange and blue | fires each colour the way its chevrons point |
 | Flipper      | tapered lip in its charge's colour, white hinge pin at the thick end | opposite: rolls you to its tip; same: swings and kicks you off |
 | Turn line    | faint dashed neutral line, drifting                         | cross it and the screen turns          |
-| Ground       | near-black slate floor with tiny twinkling stars             | nothing                               |
+| Ground       | near-black slate floor with tiny twinkling stars (one block each) | nothing                          |
 
-- **Pixelated look (experiment, off by default; 2026-12-07).** `pixel` in
-  `playtest.json5` draws the scene into a low-res texture and blows it up
-  with nearest-neighbour sampling, each block `pixel` points wide; the life
-  dots stay sharp. `pixel_scope: "stars"` pixelates only the starfield.
-  Thin lines are widened to one block so they don't vanish. Desktop keys:
-  `X` steps the block size, `Z` swaps the scope. Not a decision on the art
-  direction: it's there to compare in playtesting.
+- **Pixelated look (Mark, 2026-12-07).** The game is drawn pixelated: the
+  scene goes into a low-res texture and is blown up with nearest-neighbour
+  sampling, in 4-point blocks (`pixel: 4`, `pixel_scope: "scene"`, the
+  defaults in `src/game/settings.odin` and `playtest.json5`). The life dots
+  stay sharp. Thin lines are widened to one block so they don't vanish, and
+  every star is at least one block. `pixel: 0` brings back the smooth look
+  for comparison; `pixel_scope: "stars"` pixelates only the starfield.
+  Desktop keys: `X` steps the block size, `Z` swaps the scope.
 - The orb is drawn in its current polarity's colour, with a tight bright
   aura and a short trail that keeps the colour it had at each point, so you can see
   where you flipped. A flip pops the orb and sends out a ring in the new

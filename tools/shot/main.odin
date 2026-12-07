@@ -9,9 +9,9 @@ Example: odin run tools/shot -- 1.2 /tmp/shots 393x852 0.5 0.4,1.6,2.4
 Times are seconds after the Domain becomes playable. `lives` starts with
 that many lives left instead of a full row.
 
-The game's defaults are used, not playtest.json5. To try the pixelated look,
-set PIXEL to a block size, prefixed with "stars:" for the stars-only scope:
-PIXEL=4 or PIXEL=stars:3.
+The game's defaults are used (pixelated, 4-point blocks), not
+playtest.json5. PIXEL overrides the block size, prefixed with "stars:" for
+the stars-only scope: PIXEL=0 for the smooth look, PIXEL=stars:3.
 */
 package shot
 

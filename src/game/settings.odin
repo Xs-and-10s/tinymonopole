@@ -32,7 +32,7 @@ Settings :: struct {
 }
 
 DEFAULT_SETTINGS :: Settings {
-	pixel        = 0,
+	pixel        = 4, // the game's look (Mark, 2026-12-07); 0 = smooth
 	pixel_scope  = .scene,
 	lives        = 3,
 	start_domain = "1.1",

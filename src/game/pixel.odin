@@ -1,5 +1,7 @@
 /*
-The pixelated look: an experiment, off unless playtest.json5 turns it on.
+The pixelated look: the game's look since 2026-12-07 (Mark chose 4-point
+blocks over the whole scene). Setting `pixel: 0` in playtest.json5 turns it
+off, back to the smooth look, for comparison.
 
 The SDL way to pixelate: draw into a small render-target texture, then stretch
 that texture over the screen with nearest-neighbour sampling, so each texel
