@@ -274,6 +274,9 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	_ = sdl.GetRenderOutputSize(r, &w, &h)
 	s.screen = {f32(w), f32(h)}
 	sx, sy, sw, sh := safe_area(r, s.screen.x, s.screen.y)
+	if i := s.safe_insets; i != {} {
+		sx, sy, sw, sh = i[0], i[1], s.screen.x - i[0] - i[2], s.screen.y - i[1] - i[3]
+	}
 	s.safe = {sx, sy, sw, sh}
 	update_view(s)
 	v := s.view

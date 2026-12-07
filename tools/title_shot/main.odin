@@ -43,6 +43,16 @@ main :: proc() {
 	settings := game.DEFAULT_SETTINGS
 	settings.title = true
 	s := new(game.State)
+	// SAFE=top,bottom fakes a phone's safe-area insets (pixels), e.g. 59,34
+	// for an iPhone 16's Dynamic Island and home indicator.
+	if v := os.get_env("SAFE", context.temp_allocator); v != "" {
+		parts := strings.split(v, ",", context.temp_allocator)
+		if len(parts) == 2 {
+			top, _ := strconv.parse_f32(parts[0])
+			bottom, _ := strconv.parse_f32(parts[1])
+			s.safe_insets = {0, top, 0, bottom}
+		}
+	}
 	if !game.init(s, settings) do os.exit(1)
 	game.draw(s, r)
 	game.enter_domain(s, s.domain, false)

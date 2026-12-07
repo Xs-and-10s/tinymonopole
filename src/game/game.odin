@@ -103,6 +103,7 @@ State :: struct {
 	// View: where the Domain sits on screen (view.odin).
 	screen:     Vec2,    // output size in pixels
 	safe:       [4]f32,  // safe area x, y, w, h in pixels
+	safe_insets: [4]f32, // tools only: fake insets (left, top, right, bottom, pixels) for a headless window, which has none
 	view:       View,    // the one being drawn this frame
 	turn_from:  View,    // the view before a Domain change or a turn line, while turning
 	turning:    bool,
