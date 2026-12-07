@@ -118,7 +118,8 @@ State :: struct {
 	using stars: Stars,
 	using juice: Juice,
 
-	title:    Title, // the title screen (title.odin)
+	title:    Title, // the title screen and the end card (title.odin, end_card.odin)
+	level_time: f64, // seconds of play in this run of the Level (end_card.odin)
 	settings: Settings,
 	pixel:    Pixel_Target, // the low-res texture for the pixelated look
 
@@ -139,6 +140,7 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS) -> bool {
 	}
 	enter_domain(s, start, false)
 	refill_lives(s)
+	s.level_time = 0
 	if s.settings.title do title_begin(s)
 	return true
 }
@@ -192,6 +194,7 @@ lose_life :: proc(s: ^State) {
 	s.attempts = 0
 	enter_domain(s, first, true)
 	refill_lives(s)
+	if is_level_start(s, first) do s.level_time = 0 // a fresh run of the Level
 }
 
 // "1.4" is in Level "1".
@@ -268,6 +271,7 @@ update :: proc(s: ^State, dt: f32) {
 		return
 	}
 
+	s.level_time += f64(dt) // hit-stops and slow motion count; cards don't
 	if juice_update(s, dt) do return // hit-stop: hold still
 
 	s.phase_time += dt
@@ -354,10 +358,19 @@ update :: proc(s: ^State, dt: f32) {
 	case .Exiting:
 		if s.phase_time >= exit_time(s) {
 			s.attempts = 0
+			cleared := s.level_clear
+			stats := Clear_Stats{
+				level      = level_of(current(s).id),
+				level_time = s.level_time,
+				lives_left = s.lives,
+				lives_of   = s.settings.lives,
+			}
 			enter_domain(s, s.next_domain, true)
 			// A new Level, Level 1 again after its last Domain, or a
 			// checkpoint.
 			if is_level_start(s, s.domain) || current(s).checkpoint do refill_lives(s)
+			if is_level_start(s, s.domain) do s.level_time = 0
+			if cleared && s.settings.end_card do end_card_begin(s, stats)
 		}
 
 	case .Dying:
@@ -410,6 +423,7 @@ skip_domain :: proc(s: ^State, delta: int) {
 	s.attempts = 0
 	enter_domain(s, ((s.domain + delta) % n + n) % n, true)
 	refill_lives(s)
+	s.level_time = 0
 }
 
 ease :: proc(t: f32) -> f32 {

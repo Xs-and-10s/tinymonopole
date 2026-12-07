@@ -749,6 +749,32 @@ Under it, TAP TO START fades in and out every 1.8 s (never fully dark).
   dismisses it (no flip); it fades out over 0.4 s and the lives row pops in.
 - `title: false` in `playtest.json5` skips it. `tools/title_shot` renders it.
 
+## End card
+
+After the Level's last gate (1.11's), the Level-complete moment plays as
+before (Juice), then 1.1 turns in under a scrim with a card over it, laid out
+like the title, along the Domain (`src/game/end_card.odin`):
+
+    LEVEL 1 CLEAR
+    TIME 4:07          (M:SS; under a minute 0:42.3)
+    LIVES ● ● ○        (pips in the orb's colour, as you went through the gate)
+    LEVEL 2 COMING SOON
+    TAP TO CONTINUE
+
+- **TIME** is this run of the Level: from play starting in its first Domain
+  to its last gate. Losing your last life before the checkpoint sends you
+  back to 1.1 and restarts the clock; the 1.9 checkpoint keeps it running.
+  Title and card time don't count; hit-stops and slow motion do.
+- Taps are ignored for the first second, so the taps that finished the Level
+  don't dismiss it unread; TAP TO CONTINUE appears once a tap counts. The
+  tap only dismisses it (no flip), the lives row pops back in full, and
+  1.1 plays as usual.
+- Heading, time and lives sit in 1.1's corridor; the tease and prompt hang
+  under its lower wall. The heading drops to half size on small phones.
+- `end_card: false` in `playtest.json5` loops straight to 1.1 as before.
+  `END_CARD=1 odin run tools/title_shot -- ...` renders it with sample stats.
+- No best time yet: that needs saving progress, which isn't in the slice.
+
 ## Not in the slice yet
 
 Haptics, a menu, saving progress, Android build glue (the code is
@@ -772,4 +798,4 @@ kept portable; see README), accelerometer-based landscape side.
    "Horizon")? Any to drop, swap or reorder before they're built?
 7. ~~Where you restart after the last life.~~ Decided 2026-12-07: 1.9 is
    a checkpoint (see the hard-Domain proposal).
-5. **End of the slice** loops back to 1.1 with no end card. Fine for now?
+5. ~~End of the slice.~~ Decided 2026-12-07: an end card (see End card).

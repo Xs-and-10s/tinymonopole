@@ -6,7 +6,8 @@ headless, as a numbered BMP sequence for stills and GIFs.
 
 Capture starts once the title has faded in, so a looping GIF doesn't flash.
 With a tap time (seconds after capture starts) the title is dismissed then,
-and the sequence carries on into play.
+and the sequence carries on into play. END_CARD=1 renders the Level-complete
+end card (end_card.odin) instead, with sample stats, from its first frame.
 */
 package title_shot
 
@@ -45,10 +46,12 @@ main :: proc() {
 	if !game.init(s, settings) do os.exit(1)
 	game.draw(s, r)
 	game.enter_domain(s, s.domain, false)
+	end_card := os.get_env("END_CARD", context.temp_allocator) != ""
+	if end_card do game.end_card_begin(s, {level = "1", level_time = 247.9, lives_left = 2, lives_of = 3})
 
 	DT :: f32(1.0 / 60.0)
 	// Skip the fade-in; 1.8 s is one prompt breath, so loops line up.
-	WARM :: f32(1.8)
+	WARM: f32 = end_card ? 0 : 1.8
 	t: f32 = 0
 	frame := 0
 	tapped := false

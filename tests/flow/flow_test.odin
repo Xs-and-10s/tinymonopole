@@ -146,3 +146,54 @@ title_tap_dismisses_without_flipping :: proc(t: ^testing.T) {
 	// Then 1.1 plays as usual from its start.
 	testing.expect_value(t, play(s, {0.5}), game.Phase.Exiting)
 }
+
+// The end card (end_card.odin): after the Level's last gate it sits over
+// 1.1 with the run's time and lives, ignores taps for a moment, then the
+// next tap dismisses it without flipping and 1.1 plays as usual.
+@(test)
+end_card_after_the_level :: proc(t: ^testing.T) {
+	s := new(game.State, context.temp_allocator)
+	start_at(t, s, "1.1")
+	played: f32 = 0
+	for game.current(s).id != LAST || played == 0 {
+		before := s.time
+		id := game.current(s).id
+		testing.expectf(t, play(s, game.current(s).solution) == .Exiting, "%s's solution failed", id)
+		played += f32(s.time - before)
+		if played > 300 do break
+		if s.title.on do break
+	}
+	// Into 1.11 now; lose a life on the way to show it on the card.
+	testing.expect_value(t, game.current(s).id, LAST)
+	if len(game.current(s).fails) > 0 do testing.expect_value(t, play(s, game.current(s).fails[0]), game.Phase.Dying)
+	testing.expect_value(t, play(s, game.current(s).solution), game.Phase.Exiting)
+
+	testing.expect_value(t, game.current(s).id, "1.1")
+	testing.expect(t, s.title.on && s.title.card == .Level_Clear, "end card should be up")
+	testing.expect_value(t, s.title.level, "1")
+	testing.expect_value(t, s.title.lives_left, game.DEFAULT_SETTINGS.lives - 1)
+	testing.expectf(t, s.title.level_time > 5 && s.title.level_time < 120, "level time %v", s.title.level_time)
+	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives)
+
+	// A tap straight away (still finishing the Level) doesn't dismiss it.
+	charge := s.sim.charge
+	game.tap(s)
+	for _ in 0 ..< 30 do game.update(s, DT)
+	testing.expect(t, s.title.on && !s.title.leaving, "early tap should be ignored")
+	for _ in 0 ..< 60 do game.update(s, DT)
+	testing.expect_value(t, s.sim.time, 0) // held still
+	game.tap(s)
+	for _ in 0 ..< 60 do game.update(s, DT)
+	testing.expect(t, !s.title.on, "end card should be gone")
+	testing.expect_value(t, s.sim.charge, charge)
+	testing.expect(t, s.level_time < 2, "the clock restarts for the new run")
+	testing.expect_value(t, play(s, {0.5}), game.Phase.Exiting)
+}
+
+@(test)
+end_card_time_format :: proc(t: ^testing.T) {
+	buf: [16]u8
+	testing.expect_value(t, game.format_time(42.37, buf[:]), "0:42.3")
+	testing.expect_value(t, game.format_time(247.9, buf[:]), "4:07")
+	testing.expect_value(t, game.format_time(600, buf[:]), "10:00")
+}

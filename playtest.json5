@@ -43,4 +43,9 @@
   // The title screen on launch (TINY MONOPOLE along Domain 1.1, TAP TO
   // START). The first tap only dismisses it. false starts straight in play.
   title: true,
+
+  // The end card after the Level's last gate: your time, lives left, and
+  // what's next. It ignores taps for a second, then the next tap goes on
+  // to Domain 1.1. false loops straight back to 1.1 as before.
+  end_card: true,
 }
