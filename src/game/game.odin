@@ -35,9 +35,10 @@ TURN_TIME  :: 0.70 // new Domain rotates into place when the orientation changes
 MID_TURN_TIME :: 0.9
 MID_TURN_SLOW :: 0.3
 
-// Lives (Mark, 2026-12-06). Touching a black hole costs one. While any are
-// left the Domain restarts; losing the last sends you back to the first
-// Domain of the Level. You get the full count at the start of every Level,
+// Lives (Mark, 2026-12-06). Touching a black hole or leaving through an open
+// edge costs one. While any are left the Domain restarts; losing the last
+// sends you back to the Level's latest checkpoint you've reached (1.9; Mark,
+// 2026-12-07), or else its first Domain. You get the full count at the start of every Level,
 // including when play loops back to 1.1 after the last Domain. To try another
 // count: LIVES=5 scripts/run_desktop.sh (or -define:LIVES=5).
 LIVES :: #config(LIVES, 3)
@@ -92,6 +93,8 @@ State :: struct {
 	exit_point: Vec2, // nearest point of the exit gate
 	hole_point: Vec2,
 	death_pos:  Vec2,
+	death_vel:  Vec2, // the orb's velocity as it went off an open edge
+	fell_out:   bool, // the death playing now is off an open edge, not into a hole
 	next_domain: int,
 
 	// View: where the Domain sits on screen (view.odin).
@@ -168,7 +171,7 @@ lose_life :: proc(s: ^State) {
 		restart_domain(s)
 		return
 	}
-	first := level_start(s, current(s).id)
+	first := checkpoint_for(s, s.domain)
 	log.infof("out of lives; back to %s", s.lib.domains[first].id)
 	s.attempts = 0
 	enter_domain(s, first, true)
@@ -195,6 +198,28 @@ level_start :: proc(s: ^State, id: string) -> int {
 		if n < best_n do best, best_n = i, n
 	}
 	return best >= 0 ? best : s.domain
+}
+
+// The number after the dot ("1.10" is 10), for ordering Domains in a Level.
+domain_number :: proc(id: string) -> int {
+	i := strings.index_byte(id, '.')
+	if i < 0 do return max(int) - 1
+	if v, ok := strconv.parse_int(id[i + 1:]); ok do return v
+	return max(int) - 1
+}
+
+// Where losing your last life in Domain `index` sends you: the latest
+// checkpoint at or before it in its Level, else the Level's first Domain.
+checkpoint_for :: proc(s: ^State, index: int) -> int {
+	id := s.lib.domains[index].id
+	level, n := level_of(id), domain_number(id)
+	best, best_n := -1, -1
+	for f, i in s.lib.domains {
+		if !f.checkpoint || level_of(f.id) != level do continue
+		m := domain_number(f.id)
+		if m <= n && m > best_n do best, best_n = i, m
+	}
+	return best >= 0 ? best : level_start(s, id)
 }
 
 is_level_start :: proc(s: ^State, index: int) -> bool {
@@ -271,9 +296,11 @@ update :: proc(s: ^State, dt: f32) {
 				s.next_domain = next_index(s, b.next)
 				s.phase = .Exiting
 				s.phase_time = 0
-			case .Consumed:
-				s.hole_point = current(s).bodies[s.sim.gate].at
+			case .Consumed, .Out:
+				s.fell_out = ev == .Out
+				if !s.fell_out do s.hole_point = current(s).bodies[s.sim.gate].at
 				s.death_pos = s.sim.pos
+				s.death_vel = s.sim.vel
 				s.lost_life = s.lives <= 1
 				s.phase = .Dying
 				s.phase_time = 0
@@ -285,8 +312,9 @@ update :: proc(s: ^State, dt: f32) {
 		if s.phase_time >= EXIT_TIME {
 			s.attempts = 0
 			enter_domain(s, s.next_domain, true)
-			// A new Level, or Level 1 again after its last Domain.
-			if is_level_start(s, s.domain) do refill_lives(s)
+			// A new Level, Level 1 again after its last Domain, or a
+			// checkpoint.
+			if is_level_start(s, s.domain) || current(s).checkpoint do refill_lives(s)
 		}
 
 	case .Dying:

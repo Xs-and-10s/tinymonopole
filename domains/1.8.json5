@@ -1,4 +1,4 @@
-// Domain 1.8: "Turnabout", the end of Level 1. You come out of 1.7's gate
+// Domain 1.8: "Turnabout", the end of Level 1's teaching Domains. You come out of 1.7's gate
 // blue, on the right edge, pinned in a short rail. One tap and the rail
 // fires you left, orange, past a big blue pole that swings you into an
 // orbit. Tap again as you come round the bottom: blue, the pole throws you
@@ -29,7 +29,9 @@
     // cross this and the screen turns to show the bottom strip
     { kind: "turn", a: [8.6, 10.5], b: [8.6, 20], region: [0, 10.5, 20, 9.5] },
     // the way out, at the far end of the strip: positive, so pass through it blue
-    { kind: "gate", charge: "pos", a: [20, 12], b: [20, 17] },
+    // (Moved up from y 12-17 on 2026-12-07 so it lands in 1.9's bottom right
+    // corner, where 1.9's launch pocket is.)
+    { kind: "gate", charge: "pos", a: [20, 11.5], b: [20, 15], next: "1.9" },
   ],
   solution: [0.5, 1.45],
   window: [0.75, 1.15], // the first lap; the second has its own window

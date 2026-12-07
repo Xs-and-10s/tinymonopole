@@ -81,11 +81,38 @@ finishing_the_level_refills_lives :: proc(t: ^testing.T) {
 	start_at(t, s, "1.4")
 	die_in_1_4(t, s)
 	// Jump to the last Domain keeping the lost life, then finish it.
-	game.enter_domain(s, game.domain_index(&s.lib, "1.8"), false)
+	game.enter_domain(s, game.domain_index(&s.lib, LAST), false)
 	testing.expect_value(t, s.lives, game.LIVES - 1)
 	testing.expect_value(t, play(s, game.current(s).solution), game.Phase.Exiting)
 	testing.expect_value(t, game.current(s).id, "1.1")
 	testing.expect_value(t, s.lives, game.LIVES)
+}
+
+// The last Domain of Level 1 for now.
+LAST :: "1.9"
+
+// 1.9 is a checkpoint (Mark, 2026-12-07): arriving there refills lives, and
+// losing the last life in it (or later in Level 1) restarts it, not 1.1.
+@(test)
+checkpoint_at_1_9 :: proc(t: ^testing.T) {
+	s := new(game.State, context.temp_allocator)
+	start_at(t, s, "1.4")
+	die_in_1_4(t, s)
+	game.enter_domain(s, game.domain_index(&s.lib, "1.8"), false)
+	testing.expect_value(t, play(s, game.current(s).solution), game.Phase.Exiting)
+	testing.expect_value(t, game.current(s).id, "1.9")
+	testing.expect_value(t, s.lives, game.LIVES)
+
+	f := game.current(s)
+	testing.expect(t, len(f.fails) > 0, "1.9 needs a failing tap sequence")
+	if len(f.fails) == 0 do return
+	fail := f.fails[0]
+	for left := game.LIVES - 1; left >= 0; left -= 1 {
+		testing.expect_value(t, play(s, fail), game.Phase.Dying)
+		testing.expect_value(t, game.current(s).id, "1.9")
+		testing.expect_value(t, s.lives, left > 0 ? left : game.LIVES)
+	}
+	testing.expect_value(t, s.lib.domains[game.checkpoint_for(s, game.domain_index(&s.lib, "1.4"))].id, "1.1")
 }
 
 @(test)

@@ -171,3 +171,48 @@ flipper_rolls_to_tip_and_kicks :: proc(t: ^testing.T) {
 	testing.expectf(t, tip_kick > world.FLIPPER_KICK * 0.9, "tip kick %v", tip_kick)
 	testing.expectf(t, hinge_kick < tip_kick * 0.4, "kick near the hinge %v vs tip %v", hinge_kick, tip_kick)
 }
+
+// A Domain's `fails` are the mistakes it's built to punish: each must cost a
+// life (a black hole or an open edge), not quietly reset or finish.
+@(test)
+failures_cost_a_life :: proc(t: ^testing.T) {
+	domains := load_all(t)
+	for &f in domains {
+		for taps in f.fails {
+			out := world.play(&f, taps, (len(taps) > 0 ? taps[len(taps) - 1] : 0) + 12)
+			testing.expectf(t, out.event == .Consumed || out.event == .Out, "%s: fail %v ended with %v at %.2fs, pos %v", f.id, taps, out.event, out.time, out.pos)
+		}
+	}
+}
+
+// An open edge has no wall: the orb passes through it and that's Out. The
+// rest of the same edge is still a wall.
+@(test)
+open_edges_let_you_out :: proc(t: ^testing.T) {
+	bodies := []world.Body{{kind = .void, a = {3, 10}, b = {6, 10}}, {kind = .gate, charge = .neg, a = {0, 0}, b = {1, 0}}}
+	f := world.Domain{id = "void", size = {10, 10}, start = {at = {4.5, 8}, charge = .pos}, bodies = bodies}
+	world.apply_defaults(&f)
+	testing.expect_value(t, world.validate(&f), "")
+	s: world.Sim
+	world.sim_start(&s, &f)
+	s.vel = {0, 8}
+	ev := world.Event.None
+	for _ in 0 ..< 240 {
+		ev = world.step(&s)
+		if ev != .None do break
+	}
+	testing.expect_value(t, ev, world.Event.Out)
+
+	// Beside the gap, the same edge bounces you back.
+	world.sim_start(&s, &f)
+	s.pos = {8, 8}
+	s.vel = {0, 8}
+	for _ in 0 ..< 120 do ev = world.step(&s)
+	testing.expect_value(t, ev, world.Event.None)
+	testing.expectf(t, s.pos.y < 9.7, "orb at %v went through a wall", s.pos)
+
+	// A void must lie along an edge.
+	bad := world.Domain{id = "bad", size = {10, 10}, start = {at = {4.5, 8}, charge = .pos}, bodies = []world.Body{{kind = .void, a = {3, 5}, b = {6, 5}}, bodies[1]}}
+	world.apply_defaults(&bad)
+	testing.expect(t, world.validate(&bad) != "", "a void in the middle of the Domain should not validate")
+}
