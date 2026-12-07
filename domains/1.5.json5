@@ -1,0 +1,23 @@
+// Domain 1.5: "Bumpers". You come out of 1.4's gate blue, in the top left
+// corner. One tap and the gate fires you, orange, down toward a blue bumper
+// that pulls you in and holds you. Tap again: blue, and the same bumper
+// kicks you off the side you're sitting on, up under the neutral wall and
+// into the gate behind it. Opposite pulls, same kicks.
+{
+  id: "1.5",
+  orientation: "landscape",
+  size: [20, 9.5],
+  start: { at: [1.99, 3.25], charge: "neg" },
+  bodies: [
+    // 1.4's exit gate, now behind you, across the top left corner
+    { kind: "gate", role: "entry", charge: "pos", a: [0, 6], b: [3, 0] },
+    // the bumper: catches you while you're orange, kicks you while you're blue
+    { kind: "pole", charge: "neg", at: [10, 7.6] },
+    // neutral: hides the gate from the start, and only blocks
+    { kind: "wall", a: [12.5, 0], b: [12.5, 4.5] },
+    // the way out: positive, so pass through it blue
+    { kind: "gate", charge: "pos", a: [14, 0], b: [18.5, 0], next: "1.6" },
+  ],
+  solution: [0.5, 1.6],
+  window: [1.0, 30], // once the bumper has you, the second tap can come any time
+}

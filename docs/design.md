@@ -37,6 +37,7 @@ The colours carry the rules, so they must read instantly.
 | Positive     | sunny orange `#FF991F`, light core `#FFD67A`                | repels positive, attracts negative    |
 | Negative     | deep blue to indigo `#4D52F2`, light core `#999EFF`         | repels negative, attracts positive    |
 | Neutral      | off-white `#EBE8DB`                                          | blocks, never pushes or pulls         |
+| Pole         | disc in its charge's colour (bumpers small, big poles larger) | pushes or pulls like any charge        |
 | Black hole   | black disc, pale violet rim, specks spiralling in            | pulls you in whatever your charge     |
 | Rail         | faint bed with two lanes of drifting chevrons, orange and blue | fires each colour the way its chevrons point |
 | Ground       | near-black slate floor with tiny twinkling stars             | nothing                               |
@@ -236,22 +237,43 @@ flight. Tapping straight away, deep in the rail, makes the rail drag you
 back to the start to try again. Teaches: timing, and that a second tap
 matters. Two taps.
 
+**1.5 "Bumpers" (landscape).** *New: pole (bumper).* You arrive in the
+top left corner through 1.4's slanted positive gate, blue. A blue bumper
+sits low in the middle; the exit is a positive gate on the right half of
+the top edge, hidden from the start by a neutral wall hanging from the top.
+The first tap turns you orange and the gate fires you down at the bumper,
+which pulls you in and holds you. Tap again and you're blue: the same bumper
+kicks you off the side you're sitting on, up under the neutral wall, and
+the gate pulls you in. Teaches: opposite pulls, same kicks; where you sit on
+a bumper is where it fires you from; neutral things only block. The second
+tap's timing doesn't matter once the bumper has you (tests check 1 s to
+30 s). Tapping blue in mid-flight before you reach the bumper mostly sends
+you back to the gate you came in by, to start again.
+
+The sketch had orange *and* blue bumpers, with your colour choosing a route
+round the block or into a dead end. In the simulation a second, orange
+bumper pulled the orb off the good line from almost every position, and the
+outcome swung wildly with a tap's timing, so 1.5 has a single bumper. Mark chose (2026-12-07) to keep one bumper.
+
+**1.6 "Orbit" (portrait).** You arrive on the right edge through 1.5's
+positive gate, blue. A big blue pole sits in the middle (strength 150 and
+range 8 against a bumper's 40 and 5, so you loop round it instead of
+landing on it). The first tap turns you orange and the gate fires you left
+under the pole; it swings you up its left side, over the top and round, in
+a loop that tightens and precesses each lap. Tap as you come up its left
+side and you turn blue: the pole throws you off and the positive exit gate
+at the top pulls you in. Tap at the wrong point and you're thrown back onto
+the gate you came in by; tap to go round again. Each lap has a window
+(about 0.6 to 1.4 s after the launch for the first, then roughly every
+0.7 s, shrinking as the loop tightens); after about 7 s the loop decays
+onto the pole, and a tap from there also returns you to the entry gate.
+Teaches: orbits and escape timing. The sketch had a positive pole and a
+negative orb; the colours are swapped because 1.5 delivers you blue.
+Orbits work at the normal drag, so no per-Domain physics change was needed.
+
 ### Sketches (not built)
 
 New body kinds these need are marked *new*.
-
-**1.5 "Bumpers" (landscape).** Neutral blocks hide a straight line to the
-gate; orange and blue *poles* (pinball bumpers) sit around them. Your
-colour decides which bumpers kick you away and which you curve toward, so
-one colour sends you around the obstacle and the other into a dead end
-(from which a tap recovers you). Teaches: neutral things only block;
-choosing a route by colour.
-
-**1.6 "Orbit" (portrait).** A large positive pole in the middle. You're
-launched past it while negative and fall into a loop around it. Tap at the
-right point of the loop to turn positive and be flung off tangentially
-toward the gate. Missing just means another lap. Teaches: orbits and escape
-timing.
 
 **1.7 "Flippers" (landscape).** *New: flipper*, a short charged lip on a
 hinge, low on each side, pinball style. Same charge as you and it kicks you

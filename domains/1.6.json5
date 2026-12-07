@@ -1,0 +1,23 @@
+// Domain 1.6: "Orbit". You come out of 1.5's gate blue, on the right edge.
+// One tap and the gate fires you left, orange, past a big blue pole that
+// swings you into a loop around it. Tap again as you come up its left side:
+// blue, it throws you off, and the gate at the top pulls you in. Tap at the
+// wrong point and you're thrown back to the gate you came in by; tap to go
+// round again.
+{
+  id: "1.6",
+  orientation: "portrait",
+  size: [9.5, 20],
+  start: { at: [8.95, 16.25], charge: "neg" },
+  bodies: [
+    // 1.5's exit gate, now behind you (right edge)
+    { kind: "gate", role: "entry", charge: "pos", a: [9.5, 14], b: [9.5, 18.5] },
+    // the big pole: much stronger and wider-reaching than a bumper, so you
+    // loop around it instead of landing on it
+    { kind: "pole", charge: "neg", at: [4.75, 9.9], radius: 0.9, strength: 150, range: 8 },
+    // the way out: positive, so pass through it blue
+    { kind: "gate", charge: "pos", a: [2.5, 0], b: [7, 0] },
+  ],
+  solution: [0.5, 1.5],
+  window: [0.6, 1.4], // the first lap; every later lap has its own window
+}
