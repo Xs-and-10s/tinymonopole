@@ -29,6 +29,9 @@ Settings :: struct {
 	pixel_scope:  Pixel_Scope,
 	lives:        int,
 	start_domain: string,
+	volume:       f32,  // everything, 0 to 1
+	sfx_volume:   f32,  // sound effects, 0 to 1, on top of volume
+	mute:         bool,
 }
 
 DEFAULT_SETTINGS :: Settings {
@@ -36,6 +39,8 @@ DEFAULT_SETTINGS :: Settings {
 	pixel_scope  = .scene,
 	lives        = 3,
 	start_domain = "1.1",
+	volume       = 1,
+	sfx_volume   = 0.6, // Mark, 2026-12-07
 }
 
 // The file over the defaults, then the defines over the file. A file that
@@ -52,6 +57,8 @@ load_settings :: proc() -> Settings {
 	when START_DOMAIN_DEFINE != "" do st.start_domain = START_DOMAIN_DEFINE
 	st.lives = max(st.lives, 1)
 	st.pixel = clamp(st.pixel, 0, 32)
+	st.volume = clamp(st.volume, 0, 1)
+	st.sfx_volume = clamp(st.sfx_volume, 0, 1)
 	log.infof("playtest settings: %v", st)
 	return st
 }

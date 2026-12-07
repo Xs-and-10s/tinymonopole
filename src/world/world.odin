@@ -251,6 +251,10 @@ Sim :: struct {
 	// before the bounce) and where it happened, for the "pop" effect.
 	impact:    f32,
 	impact_at: Vec2,
+	impact_body: int, // what it hit: a body index, or -1 for a region edge
+	// A flip just kicked the orb off this flipper (body index), else -1.
+	// Read by the game for sound; cleared at the next flip.
+	kicked:      int,
 	region:    Rect,   // the part of the Domain in play; its edges are walls
 	turned:    bit_set[0 ..< 64], // turn lines already crossed, by body index
 }
@@ -262,6 +266,7 @@ sim_start :: proc(s: ^Sim, f: ^Domain) {
 		charge = f.start.charge,
 		gate   = -1,
 		region = f.region,
+		kicked = -1,
 	}
 }
 
@@ -272,7 +277,8 @@ sim_start :: proc(s: ^Sim, f: ^Domain) {
 flip :: proc(s: ^Sim) {
 	s.charge = s.charge == .pos ? .neg : .pos
 	q := sign(s.charge)
-	for b in s.domain.bodies {
+	s.kicked = -1
+	for b, i in s.domain.bodies {
 		if !solid(b) || b.charge == .neutral || q * sign(b.charge) <= 0 do continue
 		dist, n := surface(b, s.pos)
 		kick: f32 = RELEASE_KICK
@@ -280,6 +286,7 @@ flip :: proc(s: ^Sim) {
 			// The flipper swings: the nearer its tip you are, the harder.
 			if dist - ORB_RADIUS > FLIPPER_GRIP do continue
 			kick = max(kick, FLIPPER_KICK * flipper_reach(b, s.pos))
+			s.kicked = i
 		} else if dist - ORB_RADIUS > CONTACT_SKIN {
 			continue
 		}
@@ -452,7 +459,7 @@ contact_velocity :: proc(s: ^Sim, dist: f32, n: Vec2, acc: Vec2, belt: Vec2 = {}
 }
 
 @(private)
-resolve :: proc(s: ^Sim, dist: f32, n: Vec2, bounce: f32) -> bool {
+resolve :: proc(s: ^Sim, dist: f32, n: Vec2, bounce: f32, body: int) -> bool {
 	pen := ORB_RADIUS - dist
 	if pen <= 0 do return false
 	s.pos += n * pen
@@ -461,6 +468,7 @@ resolve :: proc(s: ^Sim, dist: f32, n: Vec2, bounce: f32) -> bool {
 		if -vn > s.impact {
 			s.impact = -vn
 			s.impact_at = s.pos - n * ORB_RADIUS
+			s.impact_body = body
 		}
 		e := vn < -BOUNCE_MIN ? bounce : 0
 		s.vel -= n * vn * (1 + e)
@@ -496,16 +504,16 @@ step :: proc(s: ^Sim) -> Event {
 
 	s.impact = 0
 	for _ in 0 ..< 2 { // two passes settle corners
-		for b in f.bodies {
+		for b, i in f.bodies {
 			if !solid(b) do continue
 			dist, n := surface(b, s.pos)
 			bounce: f32 = b.charge == .neutral ? BOUNCE_NEUTRAL : BOUNCE_CHARGED
-			if resolve(s, dist, n, bounce) do s.touching = true
+			if resolve(s, dist, n, bounce, i) do s.touching = true
 		}
 		for e in 0 ..< 4 {
 			if edge_open(f, s.region, s.pos, e) do continue
 			dist, n := edge_contact(s.region, s.pos, e)
-			if resolve(s, dist, n, BOUNCE_NEUTRAL) do s.touching = true
+			if resolve(s, dist, n, BOUNCE_NEUTRAL, -1) do s.touching = true
 		}
 	}
 

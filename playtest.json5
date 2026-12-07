@@ -20,4 +20,12 @@
   // The Domain the game starts in, and that play loops back to after the
   // last one.
   start_domain: "1.1",
+
+  // Sound. volume is everything, sfx_volume the sound effects on top of it;
+  // both 0 (silent) to 1 (full). mute: true silences the game outright.
+  // The iPhone's ringer switch also silences it, and your own music keeps
+  // playing underneath.
+  volume: 1,
+  sfx_volume: 0.6,
+  mute: false,
 }

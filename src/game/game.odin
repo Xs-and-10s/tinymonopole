@@ -10,6 +10,7 @@ Files in this package:
 	view.odin     fitting a Domain to the screen, and rotating it
 	draw.odin     rendering
 	pixel.odin    the optional pixelated look
+	audio.odin    procedural sound: one-shots, live layers, mixing
 	settings.odin playtest settings (playtest.json5)
 
 The simulation itself (forces, collisions, Domain files) is in src/world.
@@ -117,6 +118,9 @@ State :: struct {
 
 	settings: Settings,
 	pixel:    Pixel_Target, // the low-res texture for the pixelated look
+
+	sfx:       [16]Sfx, // sounds asked for this frame; the audio mixer drains them
+	sfx_count: int,
 }
 
 // The app passes load_settings() (playtest.json5); tests and tools get the
@@ -280,6 +284,11 @@ update :: proc(s: ^State, dt: f32) {
 				s.pending_taps -= 1
 				world.flip(&s.sim)
 				s.last_flip = s.time
+				play_sfx(s, s.sim.charge == .pos ? .Flip_Pos : .Flip_Neg)
+				if k := s.sim.kicked; k >= 0 {
+					reach := world.flipper_reach(current(s).bodies[k], s.sim.pos)
+					play_sfx(s, .Kick, 0.5 + 0.5 * reach)
+				}
 			}
 			before := s.sim.region
 			ev := world.step(&s.sim)
@@ -288,6 +297,7 @@ update :: proc(s: ^State, dt: f32) {
 				s.pop_at = s.sim.impact_at
 				s.pop_strength = clamp(s.sim.impact / 6, 0.45, 1)
 			}
+			if ev == .None && s.sim.impact >= BOUNCE_SOUND_MIN do bounce_sound(s)
 			switch ev {
 			case .None:
 			case .Turn:
@@ -296,11 +306,14 @@ update :: proc(s: ^State, dt: f32) {
 				s.mid_turn = MID_TURN_TIME
 				s.window_dirty = true
 				s.window_portrait = world.rect_orientation(s.sim.region) == .portrait
+				play_sfx(s, .Turn, 0.8)
 			case .Exit:
 				b := current(s).bodies[s.sim.gate]
 				s.exit_point = world.closest_on_segment(s.sim.pos, b.a, b.b)
 				s.death_pos = s.sim.pos
 				s.next_domain = next_index(s, b.next)
+				// The Level's last gate leads back to a Level's first Domain.
+				play_sfx(s, is_level_start(s, s.next_domain) ? .Fanfare : .Exit)
 				s.phase = .Exiting
 				s.phase_time = 0
 			case .Consumed, .Out:
@@ -309,6 +322,8 @@ update :: proc(s: ^State, dt: f32) {
 				s.death_pos = s.sim.pos
 				s.death_vel = s.sim.vel
 				s.lost_life = s.lives <= 1
+				play_sfx(s, s.fell_out ? .Fall : .Lose)
+				if s.lost_life do play_sfx(s, .Last_Life, 0.9, delay = 0.55)
 				s.phase = .Dying
 				s.phase_time = 0
 			}
@@ -326,6 +341,24 @@ update :: proc(s: ^State, dt: f32) {
 
 	case .Dying:
 		if s.phase_time >= DIE_TIME do lose_life(s)
+	}
+}
+
+// A wall tick, or a boing off anything charged, as loud as the impact.
+bounce_sound :: proc(s: ^State) {
+	loud := clamp((s.sim.impact - BOUNCE_SOUND_MIN) / (BOUNCE_LOUD - BOUNCE_SOUND_MIN), 0, 1)
+	gain := 0.5 + 0.5 * loud // Mark: soft wall hits were too quiet
+	charged := false
+	if i := s.sim.impact_body; i >= 0 {
+		b := current(s).bodies[i]
+		charged = b.charge != .neutral && b.kind == .pole
+	}
+	if charged {
+		play_sfx(s, .Boing, gain, 0.9 + 0.2 * loud)
+	} else {
+		// Harder hits are a touch lower; positive ticks a touch higher.
+		rate: f32 = (s.sim.charge == .pos ? 1.15 : 0.9) * (1.1 - 0.2 * loud)
+		play_sfx(s, .Tick, gain, rate)
 	}
 }
 

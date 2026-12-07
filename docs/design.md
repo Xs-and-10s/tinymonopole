@@ -668,9 +668,44 @@ entry; a title screen; and a clear "Level complete" moment after 1.11.
 Then one Domain teasing Level 2 with a new element, to show the game keeps
 growing.
 
+## Sound
+
+Mark chose (2026-12-07) **sound effects only, no music**. Every sound is
+synthesized in code (`src/game/audio.odin`), nothing loaded from disk, so no
+asset licences. The mixer and iOS latency reading come from Sinefield. Style
+matches the pixel look: chiptune-ish square, pulse and triangle waves and
+noise.
+
+Sound carries polarity the way colour does: positive is higher and brighter
+(pulse waves), negative lower and rounder (triangle waves).
+
+| Event                          | Sound                                                        |
+|--------------------------------|--------------------------------------------------------------|
+| Tap (polarity flip)            | Two-note blip, up a fourth to positive, down one to negative |
+| An exit gate pulling you       | Live hum (two notes a fifth apart) climbing an octave as you near it |
+| Gate entry                     | Bright four-note rising arpeggio                             |
+| Wall or edge bounce            | Click, louder for harder hits; silent below 0.8 units/s      |
+| Charged pole (bumper) bounce   | Springy "boing"                                              |
+| Flipper kick                   | Thwack, louder the nearer the tip                            |
+| On a rail                      | Live buzz, pitch rising with speed                           |
+| Near a black hole              | Live low rumble, swelling as you near it, from 1.6× its range; plus a rush of air as you fly past fast |
+| Into a black hole              | Falling "wah" into a thump                                   |
+| Off an open edge               | Falling whistle                                              |
+| Last life lost                 | Slow four-note fall, just after the above                    |
+| Turn line (1.8, 1.11)          | Whoosh; sounds started during the slow-mo play 30% lower     |
+| Level 1's last gate (1.11)     | Short fanfare instead of the arpeggio                        |
+
+Playtest knobs in `playtest.json5`: `volume`, `sfx_volume` (0 to 1) and
+`mute`. First playtest (Mark, 2026-12-07): wall hits louder, rail buzz
+quieter, black hole rumble heard from 1.6 times its field's range, and
+`sfx_volume` defaults to 0.6. On iOS the "ambient" audio session means the ringer switch silences
+the game and the player's own music keeps playing.
+`odin run tools/audio_preview -- out_dir` renders Level 1 and a few deaths
+to WAV with no device, and prints when each sound starts.
+
 ## Not in the slice yet
 
-Sound and haptics, a menu, saving progress, Android build glue (the code is
+Haptics, a menu, saving progress, Android build glue (the code is
 kept portable; see README), accelerometer-based landscape side.
 
 ## Open questions for Mark
