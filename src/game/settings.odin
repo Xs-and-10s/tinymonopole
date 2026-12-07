@@ -38,6 +38,7 @@ Settings :: struct {
 	particles:    f32,  // particle counts, 0 to 2
 	hit_stop:     bool, // the short freeze when you leave a Domain
 	flash:        bool, // the screen flash when you clear a Level
+	title:        bool, // the title screen on launch (title.odin)
 }
 
 DEFAULT_SETTINGS :: Settings {
@@ -52,6 +53,7 @@ DEFAULT_SETTINGS :: Settings {
 	particles    = 1,
 	hit_stop     = true,
 	flash        = true,
+	title        = false, // tests and tools start in play; playtest.json5 turns it on
 }
 
 // The file over the defaults, then the defines over the file. A file that

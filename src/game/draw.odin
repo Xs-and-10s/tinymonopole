@@ -357,9 +357,10 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	if clipped do sdl.SetRenderClipRect(r, nil)
 	draw_particles(s, r, View{scale = 1}, true)
 	draw_clear(s, r)
+	draw_title(s, r, v)
 	if pixel_scene do pixel_end(s, r)
 	box_min_half_px = 0
-	draw_lives(s, r)
+	if !s.title.on do draw_lives(s, r)
 
 	when ODIN_DEBUG {
 		draw_dev_label(s, r, f)

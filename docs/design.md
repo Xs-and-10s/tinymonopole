@@ -734,6 +734,21 @@ together. **(provisional: all amounts, pending Mark's playtest)**
 - `SIM_TAPS=1 odin run tools/shot -- ...` takes tap times in simulation
   time, like a Domain's `solution`, so frames of 1.8 and 1.11 line up.
 
+## Title screen
+
+Mark chose "Line" (2026-12-07) from eight candidates (frames in project
+files `shots/title/`): TINY MONOPOLE on one line in off-white pixel lettering
+(our own 5x7 font, one font block = one pixel-look block), set sideways along
+Domain 1.1 so you turn the phone to read it, the same turn 1.1 asks of you.
+Under it, TAP TO START fades in and out every 1.8 s (never fully dark).
+
+- The live Domain sits under a dark scrim; the real orb is drawn over it, so
+  it's the only bright orb. Orb-shaped O's were tried and dropped: they
+  competed with the real orb.
+- The Domain is held still while the title is up. The first tap only
+  dismisses it (no flip); it fades out over 0.4 s and the lives row pops in.
+- `title: false` in `playtest.json5` skips it. `tools/title_shot` renders it.
+
 ## Not in the slice yet
 
 Haptics, a menu, saving progress, Android build glue (the code is

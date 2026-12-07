@@ -22,6 +22,7 @@ Monopole is offline-only.
 | `src/game/domains.odin`    | The Domain library: embedded, or hot-reloaded from disk on desktop.             |
 | `src/game/view.odin`       | Fitting a Domain to the screen; rotating landscape Domains on a portrait phone. |
 | `src/game/draw.odin`       | Rendering and the colour palette.                                               |
+| `src/game/title.odin`      | The title screen and its pixel font.                                            |
 | `src/game/audio.odin`      | Procedural sound effects (all synthesized, no files) and the mixer.             |
 | `src/audio_latency.odin`   | iOS: reads the audio route's latency (speaker vs Bluetooth).                    |
 | `domains/`                 | One JSON5 file per Domain.                                                      |
@@ -29,6 +30,7 @@ Monopole is offline-only.
 | `tests/flow/`              | Headless tests of the game flow: lives, restarts, where exits lead.             |
 | `tools/tune/`              | Plays a Domain file headless and prints the orb's path.                         |
 | `tools/shot/`              | Renders game frames headless to BMP (offscreen SDL, software renderer).         |
+| `tools/title_shot/`        | Renders the title screen headless to a BMP sequence, for stills and GIFs.       |
 | `tools/audio_preview/`     | Plays Level 1's solutions headless and writes the sound to WAV files.           |
 | `ios/project.yml`          | XcodeGen spec for the iOS app target.                                           |
 | `ios/main.c`               | Three-line C `main` that calls into the Odin library.                           |
