@@ -19,7 +19,7 @@
     { kind: "hole", at: [2.3, 7], range: 6 },
     // the way out, across the top right corner and angled so that while it
     // repels you it bats you toward the hole. Positive: pass through it blue.
-    { kind: "gate", charge: "pos", a: [3.5, 0], b: [9.5, 3] },
+    { kind: "gate", charge: "pos", a: [3.5, 0], b: [9.5, 3], next: "1.5" },
   ],
   solution: [0.5, 1.2],
   window: [0.35, 1.1], // the second tap works 0.35-1.1 s after the first
