@@ -17,10 +17,9 @@ STUCK_PULSES pulses over STUCK_WARN seconds (a ring off the orb, a low
 tick and a soft buzz each), then the fizzle. `stuck: false` in
 playtest.json5 turns it off.
 
-Places it can happen in Level 1 (2026-12-07): 1.9, if you tap once more
-during the first long flight and then stop tapping (you float out of every
-field's reach and drift to rest mid-table); 1.1 after a double tap at
-launch 0.13 to 0.15 s apart; rarely in 1.5, 1.7, 1.8 and 1.11.
+Places it can happen in Level 1 (2026-12-07): 1.1 after a double tap at
+launch 0.13 to 0.15 s apart; rarely in 1.5, 1.7, 1.8, 1.9 and 1.11. (1.9's
+float, once common, was tuned away in its Domain file.)
 */
 package game
 

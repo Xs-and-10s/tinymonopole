@@ -299,17 +299,17 @@ haptics_on_deaths :: proc(t: ^testing.T) {
 	testing.expectf(t, drop.hit >= 0.9 && drop.spiral_peak == 0, "drop %v", drop)
 }
 
-// Stuck detection (stuck.odin). In 1.9 an extra tap during the first long
-// flight floats you out of every field's reach, to rest mid-table: the orb
-// pulses a warning, then fizzles out for a life and 1.9 restarts.
+// Stuck detection (stuck.odin). In 1.1 a double tap at launch with the
+// second tap 0.13 to 0.15 s after the first leaves the orb coasting to a stop
+// mid-corridor, out of both gates' reach: it pulses a warning, then fizzles
+// out for a life and 1.1 restarts.
 @(test)
-stuck_in_1_9_costs_a_life :: proc(t: ^testing.T) {
+stuck_costs_a_life :: proc(t: ^testing.T) {
 	s := new(game.State, context.temp_allocator)
-	start_at(t, s, "1.9")
-	launch := game.current(s).solution[0]
+	start_at(t, s, "1.1")
 	for s.phase == .Entering do game.update(s, DT)
 	next := 0
-	taps := []f32{launch, launch + 1}
+	taps := []f32{0.5, 0.64}
 	warned := false
 	for s.phase == .Playing && s.sim.time < 30 {
 		for next < len(taps) && taps[next] <= s.sim.time {
@@ -323,7 +323,7 @@ stuck_in_1_9_costs_a_life :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.phase, game.Phase.Dying)
 	testing.expect(t, s.stuck.fizzled, "should be a stuck fizzle")
 	for s.phase == .Dying do game.update(s, DT)
-	testing.expect_value(t, game.current(s).id, "1.9")
+	testing.expect_value(t, game.current(s).id, "1.1")
 	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives - 1)
 
 	// Off in playtest.json5: it just sits there.
@@ -331,8 +331,38 @@ stuck_in_1_9_costs_a_life :: proc(t: ^testing.T) {
 	off.stuck = false
 	s2 := new(game.State, context.temp_allocator)
 	testing.expect(t, game.init(s2, off), "init")
-	game.enter_domain(s2, game.domain_index(&s2.lib, "1.9"), false)
+	game.enter_domain(s2, game.domain_index(&s2.lib, "1.1"), false)
 	testing.expect_value(t, play(s2, taps), game.Phase.Playing)
+}
+
+// 1.9 (tuned 2026-12-07): an extra tap during the first long flight turns
+// you blue, and the launch gate's long field draws you back down, onto the
+// orange flipper's tip, instead of leaving you floating out of reach. Tap
+// and it kicks you back into play.
+@(test)
+float_in_1_9_comes_back :: proc(t: ^testing.T) {
+	for extra in ([]f32{0.6, 1, 1.5, 2, 3}) {
+		s := new(game.State, context.temp_allocator)
+		start_at(t, s, "1.9")
+		launch := game.current(s).solution[0]
+		for s.phase == .Entering do game.update(s, DT)
+		taps := []f32{launch, launch + extra}
+		next := 0
+		for s.phase == .Playing && s.sim.time < 20 {
+			for next < len(taps) && taps[next] <= s.sim.time {
+				game.tap(s)
+				next += 1
+			}
+			game.update(s, DT)
+		}
+		testing.expectf(t, s.phase == .Playing && !s.stuck.warning, "extra tap at +%v: %v", extra, s.phase)
+		// Caught at the orange flipper's tip; a tap and it kicks you.
+		tip := game.current(s).bodies[4].b
+		testing.expectf(t, abs(s.sim.pos.x - tip.x) < 0.5 && abs(s.sim.pos.y - tip.y) < 0.5, "extra tap at +%v: on the orange flipper? %v", extra, s.sim.pos)
+		game.tap(s)
+		for _ in 0 ..< 3 do game.update(s, DT)
+		testing.expectf(t, s.sim.kicked == 4, "extra tap at +%v: the orange flipper should kick", extra)
+	}
 }
 
 // A slow crawl that still gets somewhere never counts: in 1.1, taps 0.15 s

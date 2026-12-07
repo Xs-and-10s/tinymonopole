@@ -105,10 +105,19 @@ already done (see "What's already set up"). Checked against Apple's pages on
   iPads have no haptics, and the game is portrait-locked there too. To keep
   this beta iPhone-only, set it to `"1"`. That's your call; nothing else
   changes.
-- **Known gameplay note for testers:** 1.9 can leave you floating out of
-  reach if you tap during the first long flight; stuck detection then costs a
-  life after about 15 s. It may be worth tuning 1.9 before the outside
-  playtest.
+- **1.9 tuned (2026-12-07):** an extra tap during the first long flight
+  no longer leaves you floating out of reach; you're drawn down onto the
+  orange flipper, and its kick sends you out of the open corner (a lost
+  life). Stuck detection stays as a safety net for the rare spots left.
+- **iPad checked (2026-12-07):** renders at iPad mini and 12.9" iPad Pro
+  sizes look right: Domains fit by height with stars at the sides; the title
+  and end card read fine; the life dots sit small at the top.
+- **iPhone sizes checked (2026-12-07):** iPhone SE (375x667), 16 (393x852,
+  with the Dynamic Island and home-indicator insets) and 16 Pro Max (440x956):
+  every Domain, the life dots, the title and the end card stay inside the
+  safe area. Only fix needed: on the SE the title's TINY MONOPOLE drops to
+  half size so its T no longer sits on the orb (as the end card already
+  did). `SAFE=59,34` in `tools/shot` and `tools/title_shot` fakes the insets.
 
 ## Sources
 

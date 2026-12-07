@@ -10,8 +10,9 @@
 // away while you're blue. Tap again in flight, 0.2 to 0.45 s after the kick:
 // orange, and the exit pulls you in. Miss that tap (too soon, too late, or
 // not at all) and the exit throws you up and left, out of the open corner.
-// A tap during the first, long flight is safe: you float, and another tap
-// brings you back down onto the flipper.
+// A tap during the first, long flight is safe: you turn blue and the gate
+// you launched from draws you back down onto the orange flipper; tap and it
+// kicks you back into play (or tap back to orange mid-air and fly on).
 {
   id: "1.9",
   orientation: "portrait",
@@ -19,8 +20,13 @@
   start: { at: [6.75, 19.45], charge: "neg" },
   checkpoint: true, // Mark, 2026-12-07: run out of lives from here on and you restart here
   bodies: [
-    // 1.8's exit gate, now behind you (bottom right)
-    { kind: "gate", role: "entry", charge: "pos", a: [5, 20], b: [8.5, 20] },
+    // 1.8's exit gate, now behind you (bottom right). Its long, gentle
+    // field (range 9, strength 30, not the default 6 and 40) reaches up
+    // the right side of the table, so if you turn blue during the first
+    // long flight it draws you back down (onto the orange flipper's tip,
+    // which kicks you back into play when you tap) instead of leaving you
+    // floating out of reach (2026-12-07, before TestFlight).
+    { kind: "gate", role: "entry", charge: "pos", a: [5, 20], b: [8.5, 20], range: 9, strength: 30 },
     // the launch pocket's wall
     { kind: "wall", a: [4.7, 20], b: [4.7, 16.18] },
     // the slanted wall at the top that banks the launch down onto the flipper

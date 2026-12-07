@@ -236,7 +236,11 @@ draw_title :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 		return
 	}
 	o, right, down, unit, grid := c.o, c.right, c.down, c.unit, c.grid
+	// Two pixel blocks per font block where it fits between the orb and the
+	// far gate; on the smallest phones (iPhone SE) one, so the T doesn't
+	// sit on the orb.
 	cell := unit * 2
+	if f32(text_cells("TINY MONOPOLE")) * cell > c.per_unit * 17.5 do cell = unit
 	draw_text_centered(r, o - down * (cell * 2.5), right, down, cell, grid, "TINY MONOPOLE", with_alpha(NEUTRAL, a), with_alpha(GROUND, 0.9 * a))
-	draw_text_centered(r, o + down * (cell * 8), right, down, unit, grid, "TAP TO START", with_alpha(NEUTRAL, 0.9 * a * prompt_alpha(since)))
+	draw_text_centered(r, o + down * (cell * 8 + (cell == unit ? 2 * unit : 0)), right, down, unit, grid, "TAP TO START", with_alpha(NEUTRAL, 0.9 * a * prompt_alpha(since)))
 }
