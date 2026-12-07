@@ -702,6 +702,14 @@ orb_pose :: proc(s: ^State) -> (pos: Vec2, size, alpha: f32) {
 		size = 1 - 0.8 * k
 		alpha = 1 - ease((s.phase_time - EXIT_TIME * 0.5) / (EXIT_TIME * 0.5))
 	case .Dying:
+		if s.stuck.fizzled {
+			// Stuck: the orb flickers, shrinks and goes out where it sat.
+			k := ease(s.phase_time / (DIE_TIME * 0.7))
+			flicker: f32 = math.sin(s.phase_time * 60) > 0 ? 1 : 0.45
+			size = 1 - 0.9 * k
+			alpha = (1 - k) * flicker
+			break
+		}
 		if s.fell_out {
 			// Off an open edge: the orb carries on out, shrinking and fading.
 			k := ease(s.phase_time / (DIE_TIME * 0.7))
@@ -737,6 +745,13 @@ draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 		k := since / 0.35
 		rad *= 1 + 0.25 * (1 - k) * (1 - k)
 		ring(r, v, pos, world.ORB_RADIUS * (1 + 2.5 * k), world.ORB_RADIUS * (1.12 + 2.5 * k), with_alpha(charge_light(charge), 0.8 * (1 - k)))
+	}
+
+	// Stuck warning (stuck.odin): each pulse swells the orb and sends out a
+	// white ring.
+	if k := stuck_pulse(s); k >= 0 {
+		rad *= 1 + 0.3 * math.sin(k * math.PI)
+		ring(r, v, pos, world.ORB_RADIUS * (1 + 3.5 * k), world.ORB_RADIUS * (1.15 + 3.5 * k), with_alpha(NEUTRAL, 0.9 * (1 - k)))
 	}
 
 	// Impact squash: a brief swell on a hard hit.

@@ -126,8 +126,23 @@ The colours carry the rules, so they must read instantly.
     so you get a full 3.
   - The desktop dev keys N and P (skip Domain) refill lives; R (restart)
     doesn't cost one. Neither exists on the phone.
-  - There is no score. Stuck detection was floated (2026-12-06) but is
-    not built.
+  - There is no score.
+  - **Stuck detection** (2026-12-07, `src/game/stuck.odin`): when the orb
+    has stopped, or is creeping to a stop, somewhere no tap can ever move
+    it again, it pulses three times (a white ring, a low tick and a soft
+    buzz each, over 1.2 s) and fizzles out where it sits, costing a life
+    like any other death. It's exact, not a timer: from the orb's state the
+    game plays two futures side by side, as you are and flipped, and only
+    calls it stuck if your colour makes no difference anywhere along the
+    rest of the path, the path reaches nothing, and the orb comes to rest.
+    A slow crawl that still gets somewhere never counts. It also waits
+    until the orb has been crawling (under 0.6 units/s) for 1.5 s.
+    Where it can happen in Level 1: 1.9, if you tap once more during the
+    first long flight and then stop (you float out of reach and drift to
+    rest mid-table, about 1 random run in 5); 1.1 after a double tap at
+    launch 0.13 to 0.15 s apart; rarely 1.5, 1.7, 1.8, 1.11. `stuck:
+    false` in `playtest.json5` turns it off. No restart gesture (long
+    press) unless Mark asks for one.
 - After the last Domain of the slice, play continues from 1.1. **(provisional)**
 
 ### Orientation
@@ -811,9 +826,9 @@ kept portable; see README), accelerometer-based landscape side.
    counterclockwise. OK, or should iOS rotate the interface (slower, OS
    animation, different per platform)?
 2. ~~Black holes.~~ Decided 2026-12-06: lives (see Structure).
-3. **Getting stuck.** Every Domain so far can always be recovered by tapping.
-   Do you want a restart gesture anyway (e.g. two-finger tap), knowing it
-   breaks "one input"?
+3. ~~Getting stuck.~~ Built 2026-12-07: stuck detection (see Structure).
+   Level 1 can get stuck after all (slow drifts out of every field's
+   reach). A restart gesture is still open if playtesters want one.
 4. **Edges.** Domain edges are solid neutral walls. The proposed 1.9 to
    1.11 open parts of them, and leaving through an opening costs a life.
    OK to keep 1.1 to 1.8 fully walled (forgiving), with open edges only
