@@ -71,6 +71,8 @@ if [[ "${1:-}" != "release" ]]; then
 fi
 # Jump straight to a Domain: START_DOMAIN=1.2 scripts/run_desktop.sh
 [[ -n "${START_DOMAIN:-}" ]] && DEFINES+=(-define:START_DOMAIN="$START_DOMAIN")
+# Try another number of lives: LIVES=5 scripts/run_desktop.sh
+[[ -n "${LIVES:-}" ]] && DEFINES+=(-define:LIVES="$LIVES")
 
 EXTRA=()
 [[ -n "$LDFLAGS" ]] && EXTRA+=(-extra-linker-flags:"$LDFLAGS")

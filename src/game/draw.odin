@@ -263,7 +263,9 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	case .Exiting:
 		fade = 1 - ease((s.phase_time - EXIT_TIME * 0.4) / (EXIT_TIME * 0.6))
 	case .Dying:
-		fade = 1 - 0.5 * ease((s.phase_time - DIE_TIME * 0.6) / (DIE_TIME * 0.4))
+		// Losing the last life goes fully dark: you're leaving this Domain.
+		dim: f32 = s.lost_life ? 0.95 : 0.5
+		fade = 1 - dim * ease((s.phase_time - DIE_TIME * 0.6) / (DIE_TIME * 0.4))
 	case .Playing:
 	}
 
@@ -309,6 +311,7 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	draw_trail(s, r, v, fade)
 	draw_orb(s, r, v)
 	if clipped do sdl.SetRenderClipRect(r, nil)
+	draw_lives(s, r)
 
 	when ODIN_DEBUG {
 		draw_dev_label(s, r, f)
@@ -632,6 +635,63 @@ draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 }
 
 // ---------------------------------------------------------------------------
+// Lives: a row of small pips in the orb's current colour (they flip with
+// it), centred in the gap between the Domain and the top (or bottom, if that gap is wider) of the safe area. They are
+// drawn in screen space, but they're dots, so they read the same with the
+// phone turned. A full pip is a life left; a faint ring is one used. The pip
+// you're losing flares and drains while the orb spirals into the hole, and
+// after a Level (re)starts the row refills one pip at a time.
+
+LIFE_ALPHA :: 0.8
+
+draw_lives :: proc(s: ^State, r: ^sdl.Renderer) {
+	if LIVES <= 0 do return
+	px := View{scale = 1} // draw in pixels
+	sx, sy, sw, sh := s.safe[0], s.safe[1], s.safe[2], s.safe[3]
+	if sw <= 0 || sh <= 0 do return
+
+	// Where the Domain will sit once any turn is done.
+	tv := target_view(s, s.sim.region)
+	top, bottom: f32 = 1e9, -1e9
+	for p in rect_corners(s.sim.region) {
+		q := to_screen(tv, p)
+		top, bottom = min(top, q.y), max(bottom, q.y)
+	}
+	gap_top, gap_bottom := top - sy, sy + sh - bottom
+	gap := max(gap_top, gap_bottom)
+	y := gap_top >= gap_bottom ? sy + gap_top / 2 : bottom + gap_bottom / 2
+	rad := clamp(gap * 0.26, 3, max(tv.scale * 0.16, 3))
+	step := rad * 3.4
+	x0 := sx + sw / 2 - step * f32(LIVES - 1) / 2
+
+	// The pips take the orb's colour, so they flip with it.
+	col := charge_color(s.sim.charge)
+	since_refill := f32(s.time - s.refill_time)
+	for i in 0 ..< LIVES {
+		p := Vec2{x0 + step * f32(i), y}
+		ring(r, px, p, rad * 0.78, rad, with_alpha(col, 0.3))
+
+		full: f32 = 0
+		swell: f32 = 1
+		if i < s.lives {
+			// Refill: each pip pops in after the one before it.
+			k := (since_refill - REFILL_STEP * f32(i)) / 0.25
+			full = ease_out(k)
+			swell = 1 + 0.5 * math.sin(clamp(k, 0, 1) * math.PI)
+			if s.phase == .Dying && i == s.lives - 1 {
+				// The life being lost: a bright flare, then it drains away.
+				d := s.phase_time / DIE_TIME
+				swell = 1 + 0.6 * math.sin(clamp(d * 2, 0, 1) * math.PI)
+				full *= 1 - ease((d - 0.3) / 0.7)
+			}
+		}
+		if full <= 0.01 do continue
+		halo(r, px, p, p, rad * swell, rad * swell * 1.9, with_alpha(col, 0.35 * full))
+		disc(r, px, p, rad * swell * (0.4 + 0.6 * full), with_alpha(col, LIFE_ALPHA * full))
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Screen helpers (copied from Sinefield).
 
 // The safe area in pixels: the part of the screen not under the notch,
@@ -653,7 +713,7 @@ safe_area :: proc(r: ^sdl.Renderer, fw, fh: f32) -> (x, y, w, h: f32) {
 // Debug builds only: which Domain, and how many tries. Not part of the game.
 draw_dev_label :: proc(s: ^State, r: ^sdl.Renderer, f: ^world.Domain) {
 	scale := max(math.round(min(s.screen.x, s.screen.y) * 0.022 / sdl.DEBUG_TEXT_FONT_CHARACTER_SIZE), 1)
-	str := fmt.ctprintf("%s  try %d%s", f.id, s.attempts + 1, s.phone_mode ? "  phone" : "")
+	str := fmt.ctprintf("%s  try %d  lives %d%s", f.id, s.attempts + 1, s.lives, s.phone_mode ? "  phone" : "")
 	sdl.SetRenderScale(r, scale, scale)
 	sdl.SetRenderDrawColorFloat(r, 1, 1, 1, 0.35)
 	sdl.RenderDebugText(r, (s.safe[0] + 8) / scale, (s.safe[1] + 8) / scale, str)

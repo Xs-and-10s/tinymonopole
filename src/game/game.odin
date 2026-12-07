@@ -16,6 +16,8 @@ package game
 
 import "core:log"
 import "core:math"
+import "core:strconv"
+import "core:strings"
 
 import "../world"
 
@@ -32,6 +34,16 @@ TURN_TIME  :: 0.70 // new Domain rotates into place when the orientation changes
 // has time to turn the phone. Taps still work.
 MID_TURN_TIME :: 0.9
 MID_TURN_SLOW :: 0.3
+
+// Lives (Mark, 2026-12-06). Touching a black hole costs one. While any are
+// left the Domain restarts; losing the last sends you back to the first
+// Domain of the Level. You get the full count at the start of every Level,
+// including when play loops back to 1.1 after the last Domain. To try another
+// count: LIVES=5 scripts/run_desktop.sh (or -define:LIVES=5).
+LIVES :: #config(LIVES, 3)
+
+// The lives row refills one pip at a time after a Level (re)starts.
+REFILL_STEP :: 0.12
 
 MAX_STEPS_PER_FRAME :: 12 // after a long hitch, drop time rather than spiral
 
@@ -60,6 +72,9 @@ State :: struct {
 	accum:       f32,
 	pending_taps: int,
 	attempts:    int, // tries at the current Domain
+	lives:       int, // left, out of LIVES
+	lost_life:   bool, // the death playing now costs the last life
+	refill_time: f64,  // when the lives row last refilled, for its animation
 	last_flip:   f64, // time of the last flip, for the ring effect
 
 	// The last hard impact, for the pop effect (draw.odin).
@@ -106,6 +121,7 @@ init :: proc(s: ^State) -> bool {
 		start = 0
 	}
 	enter_domain(s, start, false)
+	refill_lives(s)
 	return true
 }
 
@@ -138,6 +154,51 @@ enter_domain :: proc(s: ^State, index: int, turn: bool) {
 restart_domain :: proc(s: ^State) {
 	s.attempts += 1
 	enter_domain(s, s.domain, true)
+}
+
+refill_lives :: proc(s: ^State) {
+	s.lives = LIVES
+	s.refill_time = s.time
+}
+
+// A black hole has taken the orb (the spiral has finished).
+lose_life :: proc(s: ^State) {
+	s.lives = max(s.lives - 1, 0)
+	if s.lives > 0 {
+		restart_domain(s)
+		return
+	}
+	first := level_start(s, current(s).id)
+	log.infof("out of lives; back to %s", s.lib.domains[first].id)
+	s.attempts = 0
+	enter_domain(s, first, true)
+	refill_lives(s)
+}
+
+// "1.4" is in Level "1".
+level_of :: proc(id: string) -> string {
+	if i := strings.index_byte(id, '.'); i >= 0 do return id[:i]
+	return id
+}
+
+// The index of the first Domain of `id`'s Level: the lowest number after the
+// dot (so 1.2 comes before 1.10, which a plain sort of ids gets wrong).
+level_start :: proc(s: ^State, id: string) -> int {
+	level := level_of(id)
+	best, best_n := -1, max(int)
+	for f, i in s.lib.domains {
+		if level_of(f.id) != level do continue
+		n := max(int) - 1 // ids with no number after the dot sort last
+		if len(f.id) > len(level) + 1 {
+			if v, ok := strconv.parse_int(f.id[len(level) + 1:]); ok do n = v
+		}
+		if n < best_n do best, best_n = i, n
+	}
+	return best >= 0 ? best : s.domain
+}
+
+is_level_start :: proc(s: ^State, index: int) -> bool {
+	return level_start(s, s.lib.domains[index].id) == index
 }
 
 // A tap anywhere: flips the orb's polarity on the next simulation step.
@@ -213,6 +274,7 @@ update :: proc(s: ^State, dt: f32) {
 			case .Consumed:
 				s.hole_point = current(s).bodies[s.sim.gate].at
 				s.death_pos = s.sim.pos
+				s.lost_life = s.lives <= 1
 				s.phase = .Dying
 				s.phase_time = 0
 			}
@@ -223,10 +285,12 @@ update :: proc(s: ^State, dt: f32) {
 		if s.phase_time >= EXIT_TIME {
 			s.attempts = 0
 			enter_domain(s, s.next_domain, true)
+			// A new Level, or Level 1 again after its last Domain.
+			if is_level_start(s, s.domain) do refill_lives(s)
 		}
 
 	case .Dying:
-		if s.phase_time >= DIE_TIME do restart_domain(s)
+		if s.phase_time >= DIE_TIME do lose_life(s)
 	}
 }
 
@@ -255,6 +319,7 @@ skip_domain :: proc(s: ^State, delta: int) {
 	if n == 0 do return
 	s.attempts = 0
 	enter_domain(s, ((s.domain + delta) % n + n) % n, true)
+	refill_lives(s)
 }
 
 ease :: proc(t: f32) -> f32 {
