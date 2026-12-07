@@ -118,6 +118,7 @@ State :: struct {
 	using stars: Stars,
 	using juice: Juice,
 
+	title:    Title, // title screen candidates (title.odin); off in the game for now
 	settings: Settings,
 	pixel:    Pixel_Target, // the low-res texture for the pixelated look
 
