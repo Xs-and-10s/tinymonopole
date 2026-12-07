@@ -89,7 +89,7 @@ finishing_the_level_refills_lives :: proc(t: ^testing.T) {
 }
 
 // The last Domain of Level 1 for now.
-LAST :: "1.9"
+LAST :: "1.10"
 
 // 1.9 is a checkpoint (Mark, 2026-12-07): arriving there refills lives, and
 // losing the last life in it (or later in Level 1) restarts it, not 1.1.

@@ -216,3 +216,30 @@ open_edges_let_you_out :: proc(t: ^testing.T) {
 	world.apply_defaults(&bad)
 	testing.expect(t, world.validate(&bad) != "", "a void in the middle of the Domain should not validate")
 }
+
+// Domains with `windows`: each timed tap must work across its window after
+// the tap before it (the taps after it keeping their gaps), however long you
+// waited to start.
+@(test)
+each_timed_tap_has_a_window :: proc(t: ^testing.T) {
+	domains := load_all(t)
+	for &f in domains {
+		if len(f.windows) == 0 do continue
+		n := len(f.solution)
+		for w, i in f.windows {
+			if w[1] <= 0 do continue
+			testing.expectf(t, i > 0 && w[0] < w[1], "%s: window %d %v", f.id, i, w)
+			if i == 0 do continue
+			for wait in ([]f32{0, 3.5}) {
+				for k in 0 ..= 4 {
+					taps := make([]f32, n, context.temp_allocator)
+					for tap, j in f.solution do taps[j] = tap + wait
+					shift := taps[i - 1] + w[0] + (w[1] - w[0]) * f32(k) / 4 - taps[i]
+					for j in i ..< n do taps[j] += shift
+					out := world.play(&f, taps, taps[n - 1] + 12)
+					testing.expectf(t, out.event == .Exit, "%s: tap %d's window: taps %v ended with %v", f.id, i, taps, out.event)
+				}
+			}
+		}
+	}
+}
