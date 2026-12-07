@@ -31,7 +31,9 @@ play :: proc(s: ^game.State, taps: []f32) -> game.Phase {
 	tm: f32 = 0
 	next := 0
 	for s.phase == .Playing && tm < 20 {
-		for next < len(taps) && taps[next] <= tm {
+		// Taps are in simulation time, as in the Domain files: the slow
+		// motion of a mid-Domain turn stretches real time.
+		for next < len(taps) && taps[next] <= s.sim.time {
 			game.tap(s)
 			next += 1
 		}
@@ -89,7 +91,7 @@ finishing_the_level_refills_lives :: proc(t: ^testing.T) {
 }
 
 // The last Domain of Level 1 for now.
-LAST :: "1.10"
+LAST :: "1.11"
 
 // 1.9 is a checkpoint (Mark, 2026-12-07): arriving there refills lives, and
 // losing the last life in it (or later in Level 1) restarts it, not 1.1.

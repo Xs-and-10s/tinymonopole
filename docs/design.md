@@ -113,9 +113,9 @@ The colours carry the rules, so they must read instantly.
   - Lives carry over from Domain to Domain within a Level; finishing a
     Domain doesn't give one back.
   - Lives refill whenever an exit leads into the first Domain of a Level
-    or into a checkpoint. That covers 1.8 to 1.9, and the end of Level 1
-    for now: 1.10's exit loops back to 1.1, which counts as starting Level 1
-    again, so you get a full 3.
+    or into a checkpoint. That covers 1.8 to 1.9, and the end of Level 1:
+    1.11's exit loops back to 1.1, which counts as starting Level 1 again,
+    so you get a full 3.
   - The desktop dev keys N and P (skip Domain) refill lives; R (restart)
     doesn't cost one. Neither exists on the phone.
   - There is no score. Stuck detection was floated (2026-12-06) but is
@@ -429,14 +429,51 @@ second half of a double tap into the exit instead. The orange pole over
 the bridge mostly matters for early swaps. Like 1.9, the layout came from
 a search in the simulation and keeps both windows when every coordinate
 is nudged by up to 0.03. The right third of the Domain is empty because
-the entry has to sit where 1.9's exit was. 1.10's exit loops back to 1.1
-for now; 1.11 would start from the top left corner of the screen.
+the entry has to sit where 1.9's exit was. The exit leads to 1.11.
+
+**1.11 "Horizon" (portrait, then landscape), the end of Level 1.**
+*Combines: rails (1.3), flippers (1.7), the turn (1.8), open edges and a
+timed tap past a pole.* You come out of 1.10's gate blue, high on the
+right of a tall column (the top left corner of the landscape screen you
+just left), pinned in a short rail as in 1.8. A corner wall sits in the
+top left, the left side is open for part of its height, and a blue
+flipper waits low on the left. Under the rail a slanted wall, and below
+the middle a turn line. Past it, the screen turns (in slow motion) to a
+landscape strip along the bottom, open above and below in the middle,
+with an orange pole over the gap and a negative exit at the far end.
+
+- *Solution (3 taps).* Tap 1: orange, the rail fires you left, the corner
+  wall drops you down the left side, and the flipper catches you and
+  rolls you to its tip. Tap 2 (at the tip, any time): blue, the flipper
+  kicks you up and right, the wall under the rail bounces you straight
+  down across the turn line, and in the strip a slanted wall sends you
+  along it toward the exit. Tap 3, as you pass the pole, 2.0 to 2.2 s
+  after the kick in simulation time (the slow motion of the turn adds
+  about 0.6 s on the clock, so about 2.6 to 2.8 s as you feel it):
+  orange. The pole's pull before and its push after cancel out, and the
+  exit pulls you in. Level complete; the exit loops back to 1.1.
+- *Failure modes.* Stay blue and the pole pulls you out the open top of
+  the strip. Swap early and it pushes you out the open bottom. Kick
+  before you land and you drift out the open left side of the column.
+
+How it differs from the sketch: the sketch had a five-tap chain through
+a big black hole, two bumpers and a decoy pole. Bumper catches and hole
+slingshots are chaotic in the simulation (the same lesson as 1.9), and a
+four-tap version with a second rail firing you down across the turn line
+never held up either. This version keeps only parts that behave the same
+every time: rails, walls, the flipper and the turn. All of the tension
+is in the last tap, which is the only timed one, and it works the same
+whenever you make the kick and survives every coordinate being nudged by
+up to 0.03. The strip runs along the bottom rather than the top, and the
+exit is at its far end rather than its near end, because that's where
+the kick naturally goes.
 
 ### Proposed: the hard end of Level 1
 
 **Status: sketch, approved by Mark 2026-12-07 to build one at a time. 1.9
 and 1.10 are built (see "1.9 "Pinball"" and "1.10 "Relay"" above, which
-replace their sketches here); 1.11 is not.**
+replace their sketches here), and so is 1.11 (see "1.11 "Horizon"",
+which replaces its sketch).**
 Layouts, numbers and windows are targets; as with 1.5 and 1.7, the
 simulation will move things, and anything that turns chaotic gets
 simplified before it's committed.
@@ -583,8 +620,11 @@ end and a negative exit gate at its far left end.
   shows off the turn once more.
 
 **Engine support.** Built with 1.9: 1 (open edges), 2 (`fails`), 4
-(checkpoints) and 5 (1.8 leads to 1.9; for now 1.10's exit loops back to
-1.1). Built with 1.10: 3 (`windows`, with `[0, 0]` for an untimed tap).
+(checkpoints) and 5 (1.8 leads to 1.9). Built with 1.10: 3 (`windows`,
+with `[0, 0]` for an untimed tap). Built with 1.11: 1.10 leads to 1.11,
+whose exit loops back to 1.1. Windows and solutions are in simulation
+time; the flow tests now tap in simulation time too, since a mid-Domain
+turn's slow motion stretches the clock.
 
 1. **Open edges.** A new body kind, `void`: a segment lying on an edge of
    the region in play, where that edge has no wall. Its validator checks
