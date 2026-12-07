@@ -668,6 +668,42 @@ entry; a title screen; and a clear "Level complete" moment after 1.11.
 Then one Domain teasing Level 2 with a new element, to show the game keeps
 growing.
 
+## Proposed: audio (waiting on Mark's pick)
+
+Same approach as Sinefield: every sound is synthesized in code at startup or
+on the fly, nothing loaded from disk, so no asset licences. The mixer,
+latency sync (Bluetooth vs speaker) and the WAV preview tool come over from
+`sinefield-odin`. Style matches the pixel look: chiptune-ish (square and
+triangle waves, noise bursts) with a gentle low-pass so it isn't harsh.
+
+Each sound says which charge you are, the way colour does: positive sounds
+sit higher and brighter, negative lower and rounder.
+
+| Event                 | Sound                                                      |
+|-----------------------|------------------------------------------------------------|
+| Tap (polarity flip)   | Short two-note blip, rising to positive, falling to negative |
+| Gate field pulling you| Soft hum that rises in pitch as you get closer             |
+| Gate entry (Domain complete) | Bright three-note arpeggio, plus a whoosh            |
+| Wall bounce / impact pop | Click whose loudness follows impact speed              |
+| Rail                  | Buzzing ratchet while on the bed, pitch from speed         |
+| Bumper                | Springy "boing" (pitch bend down)                          |
+| Flipper kick          | Snappy thwack, louder for longer reach                     |
+| Turn (1.8 slow-mo)    | Pitch of everything drops while time slows                 |
+| Black hole pull       | Low rumble that swells as you near it                      |
+| Life lost (hole or Out) | Falling "wah" and a noise burst                         |
+| Last life / checkpoint restart | Longer descending phrase                          |
+| Level 1 complete (1.11 exit) | Short fanfare                                        |
+
+**Music, the choice for Mark:** (a) SFX only; (b) SFX plus a quiet generative
+drone/arpeggio that follows your polarity (key or timbre flips with each
+tap) and thickens in the hard Domains (recommended: one tap changes the
+music, which fits "one input"); (c) SFX plus a composed chiptune loop per
+Level.
+
+Playtest knobs go in `playtest.json5`: `volume` (0 to 1), `sfx_volume`,
+`music_volume`, `mute`. iOS uses SDL's "ambient" audio session, so the
+ringer switch silences the game and the player's own music keeps playing.
+
 ## Not in the slice yet
 
 Sound and haptics, a menu, saving progress, Android build glue (the code is
