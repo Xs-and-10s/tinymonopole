@@ -4,7 +4,8 @@
 #   scripts/run_desktop.sh release    optimized build, run
 #
 # Keys: tap = click or Space. R restart, N/P next/previous Domain,
-# O phone mode (portrait window, rotated Domains), Esc quit.
+# O phone mode (portrait window, rotated Domains), X pixelated look (block
+# size), Z pixelate the whole scene or only the stars, Esc quit.
 #
 # Where SDL3 comes from, first match wins:
 #   macOS 1. vendor/SDL3.xcframework (scripts/fetch_sdl_ios.sh): same pinned

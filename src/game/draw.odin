@@ -141,9 +141,16 @@ disc :: proc(r: ^sdl.Renderer, v: View, p: Vec2, radius: f32, col: Color) {
 	capsule(r, v, p, p, radius, col)
 }
 
+// While the scene is pixelated, boxes are at least this many pixels thick
+// on each side (half a block), so thin lines like the Domain's edges don't
+// fall between the low-res texels and vanish. 0 otherwise.
+box_min_half_px: f32
+
 // A square-ended box around segment a-b, `half` thick on each side and
 // reaching `half` past each end (so it covers the physics capsule).
 box :: proc(r: ^sdl.Renderer, v: View, a, b: Vec2, half: f32, col: Color) {
+	half := half
+	if box_min_half_px > 0 && v.scale > 0 do half = max(half, box_min_half_px / v.scale)
 	d := b - a
 	l := math.sqrt(d.x * d.x + d.y * d.y)
 	dir := l > 1e-5 ? d / l : Vec2{1, 0}
@@ -232,7 +239,8 @@ draw_stars :: proc(s: ^State, r: ^sdl.Renderer) {
 	for st in s.star_list {
 		a := st.alpha * (0.75 + 0.25 * math.sin(t * 1.7 + st.phase))
 		sdl.SetRenderDrawColorFloat(r, 0.85, 0.88, 1, a)
-		half := max(st.size * short, 0.6)
+		// Pixelated, every star is at least one block.
+		half := max(st.size * short, 0.6, pixel_block(s, r) / 2)
 		rect := sdl.FRect{st.pos.x * s.screen.x - half, st.pos.y * s.screen.y - half, half * 2, half * 2}
 		sdl.RenderFillRect(r, &rect)
 	}
@@ -254,6 +262,10 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	sdl.SetRenderDrawBlendMode(r, sdl.BLENDMODE_BLEND)
 	sdl.SetRenderDrawColorFloat(r, GROUND.r, GROUND.g, GROUND.b, 1)
 	sdl.RenderClear(r)
+	// The pixelated look, if on (pixel.odin): the scene goes to a low-res
+	// target until the HUD.
+	pixel_scene := s.settings.pixel_scope == .scene && pixel_begin(s, r, GROUND, sdl.BLENDMODE_NONE)
+	box_min_half_px = pixel_scene ? s.pixel.block / 2 : 0
 
 	// Fade the whole Domain in and out with the flow.
 	fade: f32 = 1
@@ -282,7 +294,12 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	} else {
 		fill(r, v, floor[:], with_alpha(DOMAIN_FLOOR, fade))
 	}
-	draw_stars(s, r)
+	if s.settings.pixel_scope == .stars && pixel_begin(s, r, {0, 0, 0, 0}, sdl.BLENDMODE_BLEND_PREMULTIPLIED) {
+		draw_stars(s, r)
+		pixel_end(s, r)
+	} else {
+		draw_stars(s, r)
+	}
 	if s.mid_turn > 0 do draw_edges(r, v, f, s.turn_from_region, fade * (1 - turn_k))
 	draw_edges(r, v, f, region, fade * turn_k)
 
@@ -311,6 +328,8 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	draw_trail(s, r, v, fade)
 	draw_orb(s, r, v)
 	if clipped do sdl.SetRenderClipRect(r, nil)
+	if pixel_scene do pixel_end(s, r)
+	box_min_half_px = 0
 	draw_lives(s, r)
 
 	when ODIN_DEBUG {
@@ -706,7 +725,8 @@ draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 LIFE_ALPHA :: 0.8
 
 draw_lives :: proc(s: ^State, r: ^sdl.Renderer) {
-	if LIVES <= 0 do return
+	lives := s.settings.lives
+	if lives <= 0 do return
 	px := View{scale = 1} // draw in pixels
 	sx, sy, sw, sh := s.safe[0], s.safe[1], s.safe[2], s.safe[3]
 	if sw <= 0 || sh <= 0 do return
@@ -723,12 +743,12 @@ draw_lives :: proc(s: ^State, r: ^sdl.Renderer) {
 	y := gap_top >= gap_bottom ? sy + gap_top / 2 : bottom + gap_bottom / 2
 	rad := clamp(gap * 0.26, 3, max(tv.scale * 0.16, 3))
 	step := rad * 3.4
-	x0 := sx + sw / 2 - step * f32(LIVES - 1) / 2
+	x0 := sx + sw / 2 - step * f32(lives - 1) / 2
 
 	// The pips take the orb's colour, so they flip with it.
 	col := charge_color(s.sim.charge)
 	since_refill := f32(s.time - s.refill_time)
-	for i in 0 ..< LIVES {
+	for i in 0 ..< lives {
 		p := Vec2{x0 + step * f32(i), y}
 		ring(r, px, p, rad * 0.78, rad, with_alpha(col, 0.3))
 

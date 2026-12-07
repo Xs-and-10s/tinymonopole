@@ -44,6 +44,13 @@ The colours carry the rules, so they must read instantly.
 | Turn line    | faint dashed neutral line, drifting                         | cross it and the screen turns          |
 | Ground       | near-black slate floor with tiny twinkling stars             | nothing                               |
 
+- **Pixelated look (experiment, off by default; 2026-12-07).** `pixel` in
+  `playtest.json5` draws the scene into a low-res texture and blows it up
+  with nearest-neighbour sampling, each block `pixel` points wide; the life
+  dots stay sharp. `pixel_scope: "stars"` pixelates only the starfield.
+  Thin lines are widened to one block so they don't vanish. Desktop keys:
+  `X` steps the block size, `Z` swaps the scope. Not a decision on the art
+  direction: it's there to compare in playtesting.
 - The orb is drawn in its current polarity's colour, with a tight bright
   aura and a short trail that keeps the colour it had at each point, so you can see
   where you flipped. A flip pops the orb and sends out a ring in the new
@@ -108,8 +115,8 @@ The colours carry the rules, so they must read instantly.
   of the current Level that you've reached, or else its first Domain, with
   a full 3 again. Domain 1.9 is Level 1's checkpoint (Mark, 2026-12-07), so
   running out in the hard Domains doesn't mean replaying the tutorial.
-  The count is `LIVES` in `src/game/game.odin`; try another without editing
-  code with `LIVES=5 scripts/run_desktop.sh`. To be tuned in playtesting.
+  The count is `lives` in `playtest.json5`; on desktop
+  `LIVES=5 scripts/run_desktop.sh` overrides it. To be tuned in playtesting.
   - Lives carry over from Domain to Domain within a Level; finishing a
     Domain doesn't give one back.
   - Lives refill whenever an exit leads into the first Domain of a Level

@@ -21,7 +21,6 @@ import sdl "vendor:sdl3"
 import "../world"
 
 DOMAINS_DIR  :: #config(DOMAINS_DIR, "")     // set by run_desktop.sh for hot reload
-START_DOMAIN :: #config(START_DOMAIN, "1.1") // -define:START_DOMAIN=1.2 to jump in
 
 EMBEDDED_DOMAINS := #load_directory("../../domains")
 

@@ -8,6 +8,10 @@ machine with no display, such as CI or a cloud session.
 Example: odin run tools/shot -- 1.2 /tmp/shots 393x852 0.5 0.4,1.6,2.4
 Times are seconds after the Domain becomes playable. `lives` starts with
 that many lives left instead of a full row.
+
+The game's defaults are used, not playtest.json5. To try the pixelated look,
+set PIXEL to a block size, prefixed with "stars:" for the stars-only scope:
+PIXEL=4 or PIXEL=stars:3.
 */
 package shot
 
@@ -54,8 +58,16 @@ main :: proc() {
 		os.exit(1)
 	}
 
+	settings := game.DEFAULT_SETTINGS
+	if px := os.get_env("PIXEL", context.temp_allocator); px != "" {
+		if strings.has_prefix(px, "stars:") {
+			settings.pixel_scope = .stars
+			px = px[len("stars:"):]
+		}
+		settings.pixel, _ = strconv.parse_int(px)
+	}
 	s := new(game.State)
-	if !game.init(s) do os.exit(1)
+	if !game.init(s, settings) do os.exit(1)
 	i := game.domain_index(&s.lib, id)
 	if i < 0 {
 		fmt.eprintln("no Domain", id)

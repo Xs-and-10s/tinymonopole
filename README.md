@@ -79,7 +79,17 @@ scripts/run_desktop.sh release            # optimized, Domains embedded like the
 ```
 
 Keys: click or Space taps. `R` restarts the Domain (free, no life lost),
-`N`/`P` next/previous Domain (refills lives), `O` phone mode, `Esc` quits.
+`N`/`P` next/previous Domain (refills lives), `O` phone mode, `X`/`Z` try
+the pixelated look (block size / whole scene or stars only), `Esc` quits.
+
+## Playtest settings
+
+`playtest.json5` at the repo root holds the knobs worth trying on the phone:
+the pixelated look, lives per Level, and the starting Domain. It's compiled
+into the game, so edit it and press Run in Xcode (or run
+`scripts/run_desktop.sh`); no command line needed. On desktop the
+`LIVES=` and `START_DOMAIN=` variables still work and win over the file.
+Tests and `tools/shot` ignore the file and use the defaults.
 
 Edit any file in `domains/` while the game runs: it reloads within half a
 second and restarts the Domain. Debug builds show the Domain id, lives and attempt
