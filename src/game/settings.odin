@@ -43,6 +43,7 @@ Settings :: struct {
 	haptics:         bool, // taps in the hand on bounces and kicks (haptics.odin)
 	haptic_strength: f32,  // 0 (none) to 2; 1 is the tuned amount
 	rumble_strength: f32,  // the black hole rumble, 0 (none) to 2
+	stuck:           bool, // stuck detection (stuck.odin)
 }
 
 DEFAULT_SETTINGS :: Settings {
@@ -62,6 +63,7 @@ DEFAULT_SETTINGS :: Settings {
 	haptics         = true,
 	haptic_strength = 1,
 	rumble_strength = 1,
+	stuck           = true,
 }
 
 // The file over the defaults, then the defines over the file. A file that

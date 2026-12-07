@@ -234,6 +234,10 @@ juice_death :: proc(s: ^State) {
 		at := Vec2{clamp(s.death_pos.x, q[0], q[0] + q[2]), clamp(s.death_pos.y, q[1], q[1] + q[3])}
 		spray(s, at, 14, math.atan2(v.y, v.x) + math.PI, 1.9, 1, 3.5, 0.4, 0.8, 0.07, charge_light(s.sim.charge), 2.5)
 		add_trauma(s, s.lost_life ? 0.5 : 0.3)
+	} else if s.stuck.fizzled {
+		// The orb comes apart where it sat: specks drift off and fade.
+		spray(s, s.death_pos, 16, 0, math.PI, 0.4, 1.6, 0.5, 1.0, 0.06, charge_light(s.sim.charge), 1.5)
+		add_trauma(s, s.lost_life ? 0.35 : 0.15)
 	} else {
 		add_trauma(s, 0.3)
 	}
@@ -263,7 +267,7 @@ juice_update :: proc(s: ^State, dt: f32) -> (frozen: bool) {
 	pdt := s.mid_turn > 0 ? dt * MID_TURN_SLOW : dt
 
 	// The orb sheds specks that are pulled into the hole as it spirals in.
-	if juice_on(s) && s.phase == .Dying && !s.fell_out && s.phase_time < DIE_TIME * 0.7 {
+	if juice_on(s) && s.phase == .Dying && !s.fell_out && !s.stuck.fizzled && s.phase_time < DIE_TIME * 0.7 {
 		pos, size, _ := orb_pose(s)
 		if rnd(s) < s.settings.particles {
 			spawn(s, {

@@ -99,6 +99,12 @@ haptic_drop :: proc(s: ^State) {
 	if s.lost_life do s.game_over_at = s.time + GAME_OVER_AFTER_DROP
 }
 
+// Stuck for good: a soft, dull thud as the orb fizzles out.
+haptic_fizzle :: proc(s: ^State) {
+	haptic(s, 0.7, 0.2)
+	if s.lost_life do s.game_over_at = s.time + GAME_OVER_AFTER_DROP
+}
+
 // The continuous rumble this frame, 0..1 (0 off): the death rumbles, else
 // the one near a black hole. The app sends it every frame.
 haptic_rumble :: proc(s: ^State) -> f32 {
@@ -107,7 +113,7 @@ haptic_rumble :: proc(s: ^State) -> f32 {
 	hs := s.settings.haptic_strength
 
 	// The spiral into a hole, until it's swallowed.
-	if s.phase == .Dying && !s.fell_out && !s.collapsed {
+	if s.phase == .Dying && !s.fell_out && !s.stuck.fizzled && !s.collapsed {
 		k := clamp(s.phase_time / (DIE_TIME * 0.7), 0, 1)
 		level = max(level, (SPIRAL_RUMBLE_FROM + (SPIRAL_RUMBLE_TO - SPIRAL_RUMBLE_FROM) * k * k) * hs)
 	}

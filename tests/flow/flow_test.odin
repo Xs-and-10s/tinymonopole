@@ -298,3 +298,65 @@ haptics_on_deaths :: proc(t: ^testing.T) {
 	testing.expect(t, s2.fell_out, "1.9's fail should be off an edge")
 	testing.expectf(t, drop.hit >= 0.9 && drop.spiral_peak == 0, "drop %v", drop)
 }
+
+// Stuck detection (stuck.odin). In 1.9 an extra tap during the first long
+// flight floats you out of every field's reach, to rest mid-table: the orb
+// pulses a warning, then fizzles out for a life and 1.9 restarts.
+@(test)
+stuck_in_1_9_costs_a_life :: proc(t: ^testing.T) {
+	s := new(game.State, context.temp_allocator)
+	start_at(t, s, "1.9")
+	launch := game.current(s).solution[0]
+	for s.phase == .Entering do game.update(s, DT)
+	next := 0
+	taps := []f32{launch, launch + 1}
+	warned := false
+	for s.phase == .Playing && s.sim.time < 30 {
+		for next < len(taps) && taps[next] <= s.sim.time {
+			game.tap(s)
+			next += 1
+		}
+		game.update(s, DT)
+		if s.stuck.warning do warned = true
+	}
+	testing.expect(t, warned, "should warn before it fizzles")
+	testing.expect_value(t, s.phase, game.Phase.Dying)
+	testing.expect(t, s.stuck.fizzled, "should be a stuck fizzle")
+	for s.phase == .Dying do game.update(s, DT)
+	testing.expect_value(t, game.current(s).id, "1.9")
+	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives - 1)
+
+	// Off in playtest.json5: it just sits there.
+	off := game.DEFAULT_SETTINGS
+	off.stuck = false
+	s2 := new(game.State, context.temp_allocator)
+	testing.expect(t, game.init(s2, off), "init")
+	game.enter_domain(s2, game.domain_index(&s2.lib, "1.9"), false)
+	testing.expect_value(t, play(s2, taps), game.Phase.Playing)
+}
+
+// A slow crawl that still gets somewhere never counts: in 1.1, taps 0.15 s
+// apart at launch leave the orb creeping back to the entry gate's field for
+// seconds. Every Domain's solution, too, plays through untouched.
+@(test)
+slow_progress_is_not_stuck :: proc(t: ^testing.T) {
+	s := new(game.State, context.temp_allocator)
+	start_at(t, s, "1.1")
+	for s.phase == .Entering do game.update(s, DT)
+	taps := []f32{0.5, 0.65}
+	next := 0
+	for s.sim.time < 25 && s.phase == .Playing {
+		for next < len(taps) && taps[next] <= s.sim.time {
+			game.tap(s)
+			next += 1
+		}
+		game.update(s, DT)
+		testing.expect(t, !s.stuck.warning, "1.1's slow crawl back must not warn")
+		if s.stuck.warning do return
+	}
+	for f, i in s.lib.domains {
+		s.title = {} // 1.11's exit puts up the end card, which would hold the next start
+		game.enter_domain(s, i, false)
+		testing.expectf(t, play(s, f.solution) == .Exiting && !s.stuck.warning, "%s's solution", f.id)
+	}
+}

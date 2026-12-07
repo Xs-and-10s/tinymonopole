@@ -130,6 +130,7 @@ State :: struct {
 	haptic_count: int,
 	last_bounce_haptic: f64,
 	game_over_at: f64, // when the game-over rumble starts (0 = none)
+	stuck: Stuck, // stuck detection (stuck.odin)
 }
 
 // The app passes load_settings() (playtest.json5); tests and tools get the
@@ -173,6 +174,7 @@ enter_domain :: proc(s: ^State, index: int, turn: bool) {
 	s.window_dirty = true
 	s.window_portrait = f.orientation == .portrait
 	juice_enter(s)
+	stuck_reset(s)
 	log.infof("Domain %s (%v)", f.id, f.orientation)
 }
 
@@ -360,6 +362,7 @@ update :: proc(s: ^State, dt: f32) {
 				juice_death(s)
 			}
 		}
+		if s.phase == .Playing && stuck_update(s, dt) do fizzle(s)
 		record_trail(s, dt)
 
 	case .Exiting:
@@ -381,12 +384,28 @@ update :: proc(s: ^State, dt: f32) {
 		}
 
 	case .Dying:
-		if !s.fell_out && !s.collapsed && s.phase_time >= DIE_TIME * 0.7 {
+		if !s.fell_out && !s.stuck.fizzled && !s.collapsed && s.phase_time >= DIE_TIME * 0.7 {
 			juice_collapse(s)
 			haptic_swallowed(s)
 		}
 		if s.phase_time >= DIE_TIME do lose_life(s)
 	}
+}
+
+// Stuck for good (stuck.odin): the orb fizzles out where it is.
+fizzle :: proc(s: ^State) {
+	s.fell_out = false
+	s.stuck.fizzled = true
+	s.death_pos = s.sim.pos
+	s.death_vel = {}
+	s.lost_life = s.lives <= 1
+	log.infof("stuck in %s at %v", current(s).id, s.sim.pos)
+	play_sfx(s, .Lose, 0.8, 1.15)
+	if s.lost_life do play_sfx(s, .Last_Life, 0.9, delay = 0.55)
+	haptic_fizzle(s)
+	s.phase = .Dying
+	s.phase_time = 0
+	juice_death(s)
 }
 
 // A wall tick, or a boing off anything charged, as loud as the impact.

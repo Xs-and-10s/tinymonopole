@@ -586,3 +586,47 @@ play :: proc(f: ^Domain, taps: []f32, max_seconds: f32 = 12, trace: ^[dynamic]Ve
 	}
 	return {.None, s.time, -1, s.pos, card(s.turned)}
 }
+
+// ---------------------------------------------------------------------------
+// Stuck detection (the game's stuck.odin uses this).
+
+// The orb counts as at rest below this speed (units/s).
+STILL_SPEED :: 0.05
+
+// Is the orb stuck for good, whatever the player taps from now on?
+//
+// The simulation is deterministic and a tap only flips the charge. So run
+// two futures side by side with no taps: one as you are, one flipped now.
+// If they never part (the charge makes no difference anywhere along the
+// way: no field reaches the orb in either colour, and a flip would kick
+// nothing), then a tap at any moment changes nothing, and every possible
+// game from here is that one path. It's stuck if that path reaches no gate,
+// hole, edge or turn line and comes to rest within `horizon` seconds.
+//
+// If the charge makes any difference at any point, it isn't stuck, however
+// unlikely a rescue looks. So this never calls the orb stuck while a tap
+// could still change where it goes. (Drag is gentle, so an orb coasting
+// slowly through a dead zone can take seconds to stop; that path is
+// followed to its end, which is why the horizon is long.)
+stuck_for_good :: proc(s: Sim, horizon: f32 = 12) -> bool {
+	SAME :: 1e-4
+	a, b := s, s
+	flip(&b)
+	for _ in 0 ..< int(horizon / STEP) {
+		if linalg.length(a.vel - b.vel) > SAME || linalg.length(a.pos - b.pos) > SAME do return false
+		// A flip right now would kick off something charged.
+		k := a
+		flip(&k)
+		if linalg.length(k.vel - a.vel) > SAME do return false
+		if linalg.length(a.vel) < STILL_SPEED {
+			// At rest, and neither colour moves it: that's where it stays.
+			// One more step each to be sure nothing pulls from rest.
+			ea, eb := step(&a), step(&b)
+			return ea == .None && eb == .None && linalg.length(a.pos - b.pos) <= SAME &&
+				linalg.length(a.vel) < STILL_SPEED && linalg.length(b.vel) < STILL_SPEED
+		}
+		if step(&a) != .None do return false
+		if step(&b) != .None do return false
+	}
+	return false // still moving at the horizon: can't say
+}
