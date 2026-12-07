@@ -125,6 +125,10 @@ State :: struct {
 
 	sfx:       [16]Sfx, // sounds asked for this frame; the audio mixer drains them
 	sfx_count: int,
+
+	haptics:      [8]Haptic, // buzzes asked for this frame; the app drains them (haptics.odin)
+	haptic_count: int,
+	last_bounce_haptic: f64,
 }
 
 // The app passes load_settings() (playtest.json5); tests and tools get the
@@ -308,6 +312,7 @@ update :: proc(s: ^State, dt: f32) {
 				if k := s.sim.kicked; k >= 0 {
 					reach := world.flipper_reach(current(s).bodies[k], s.sim.pos)
 					play_sfx(s, .Kick, 0.5 + 0.5 * reach)
+					haptic_kick(s, reach)
 					juice_kick(s, current(s).bodies[k], reach)
 				}
 			}
@@ -388,6 +393,7 @@ bounce_sound :: proc(s: ^State) {
 		b := current(s).bodies[i]
 		charged = b.charge != .neutral && b.kind == .pole
 	}
+	haptic_bounce(s, loud, charged)
 	if charged {
 		play_sfx(s, .Boing, gain, 0.9 + 0.2 * loud)
 	} else {

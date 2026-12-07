@@ -197,3 +197,46 @@ end_card_time_format :: proc(t: ^testing.T) {
 	testing.expect_value(t, game.format_time(247.9, buf[:]), "4:07")
 	testing.expect_value(t, game.format_time(600, buf[:]), "10:00")
 }
+
+// Haptics (haptics.odin): 1.7's flipper kick buzzes, firmly; 1.2's slingshot
+// past the black hole rumbles, faintly (below the lightest bounce); and the
+// knobs turn them off.
+@(test)
+haptics_on_kicks_and_near_holes :: proc(t: ^testing.T) {
+	run :: proc(t: ^testing.T, id: string, settings: game.Settings) -> (taps: int, hardest, rumble: f32) {
+		s := new(game.State, context.temp_allocator)
+		testing.expect(t, game.init(s, settings), "game.init failed")
+		game.enter_domain(s, game.domain_index(&s.lib, id), false)
+		for s.phase == .Entering do game.update(s, DT)
+		f := game.current(s)
+		next := 0
+		for s.phase == .Playing && s.sim.time < 20 {
+			for next < len(f.solution) && f.solution[next] <= s.sim.time {
+				game.tap(s)
+				next += 1
+			}
+			game.update(s, DT)
+			rumble = max(rumble, game.haptic_rumble(s))
+			for h in game.take_haptics(s) {
+				taps += 1
+				hardest = max(hardest, h.intensity)
+			}
+		}
+		return
+	}
+	on := game.DEFAULT_SETTINGS
+	taps, hardest, _ := run(t, "1.7", on)
+	testing.expect(t, taps > 0 && hardest >= 0.6, "1.7's kick should buzz")
+	_, _, rumble := run(t, "1.2", on)
+	testing.expectf(t, rumble > 0.05 && rumble < 0.2, "1.2's slingshot rumble %v", rumble)
+
+	off := on
+	off.haptics = false
+	taps, _, rumble = run(t, "1.7", off)
+	testing.expect_value(t, taps, 0)
+	testing.expect_value(t, rumble, 0)
+	quiet := on
+	quiet.rumble_strength = 0
+	_, _, rumble = run(t, "1.2", quiet)
+	testing.expect_value(t, rumble, 0)
+}

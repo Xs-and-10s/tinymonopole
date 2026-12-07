@@ -775,9 +775,29 @@ like the title, along the Domain (`src/game/end_card.odin`):
   `END_CARD=1 odin run tools/title_shot -- ...` renders it with sample stats.
 - No best time yet: that needs saving progress, which isn't in the slice.
 
+## Haptics
+
+Started 2026-12-07 (`src/game/haptics.odin`; iOS side `ios/haptics.m`, Core
+Haptics, since SDL3 has no phone haptics on iOS). **(provisional: amounts
+pending Mark's playtest)**
+
+| Moment | What you feel |
+|---|---|
+| Bounce off a wall | A crisp tick, as hard as the hit (intensity 0.2 to 0.8, same threshold and loudness as the tick sound), at most one per 0.05 s so rolling along a wall doesn't hum |
+| Bounce off something charged | A softer, duller tap (0.3 to 0.8) |
+| Flipper kick | A firm tap, 0.6 to 1, harder nearer the tip |
+| Close pass by a black hole (Mark, 2026-12-07) | A faint, low continuous rumble that follows the audio rush (closeness times speed), weighted again by closeness so only close passes count: peaks about 0.15 on 1.2's slingshot, 0.11 on 1.3 and 1.7, barely there elsewhere. Always below the lightest bounce tap |
+
+- Like the rest of the juice, haptics never touch the simulation.
+- Knobs in `playtest.json5`: `haptics` (on/off), `haptic_strength` (0 to 2),
+  `rumble_strength` (0 to 2, the black hole rumble alone).
+- `odin run tools/haptics_report` prints, per Domain's solution, how many
+  taps, the hardest, and the rumble's peak, without a phone.
+- Haptics play with the ringer switch on silent. iPads have none.
+
 ## Not in the slice yet
 
-Haptics, a menu, saving progress, Android build glue (the code is
+A menu, saving progress, Android build glue (the code is
 kept portable; see README), accelerometer-based landscape side.
 
 ## Open questions for Mark
