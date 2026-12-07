@@ -54,9 +54,9 @@ die_in_1_4 :: proc(t: ^testing.T, s: ^game.State) {
 deaths_restart_then_send_you_back :: proc(t: ^testing.T) {
 	s := new(game.State, context.temp_allocator)
 	start_at(t, s, "1.4")
-	testing.expect_value(t, s.lives, game.LIVES)
+	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives)
 
-	for left := game.LIVES - 1; left > 0; left -= 1 {
+	for left := game.DEFAULT_SETTINGS.lives - 1; left > 0; left -= 1 {
 		die_in_1_4(t, s)
 		testing.expect_value(t, game.current(s).id, "1.4")
 		testing.expect_value(t, s.lives, left)
@@ -64,7 +64,7 @@ deaths_restart_then_send_you_back :: proc(t: ^testing.T) {
 	// The last life: back to the start of Level 1, with full lives.
 	die_in_1_4(t, s)
 	testing.expect_value(t, game.current(s).id, "1.1")
-	testing.expect_value(t, s.lives, game.LIVES)
+	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives)
 }
 
 @(test)
@@ -74,7 +74,7 @@ lives_carry_over_within_a_level :: proc(t: ^testing.T) {
 	die_in_1_4(t, s)
 	testing.expect_value(t, play(s, game.current(s).solution), game.Phase.Exiting)
 	testing.expect_value(t, game.current(s).id, "1.5")
-	testing.expect_value(t, s.lives, game.LIVES - 1)
+	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives - 1)
 }
 
 @(test)
@@ -84,10 +84,10 @@ finishing_the_level_refills_lives :: proc(t: ^testing.T) {
 	die_in_1_4(t, s)
 	// Jump to the last Domain keeping the lost life, then finish it.
 	game.enter_domain(s, game.domain_index(&s.lib, LAST), false)
-	testing.expect_value(t, s.lives, game.LIVES - 1)
+	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives - 1)
 	testing.expect_value(t, play(s, game.current(s).solution), game.Phase.Exiting)
 	testing.expect_value(t, game.current(s).id, "1.1")
-	testing.expect_value(t, s.lives, game.LIVES)
+	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives)
 }
 
 // The last Domain of Level 1 for now.
@@ -103,16 +103,16 @@ checkpoint_at_1_9 :: proc(t: ^testing.T) {
 	game.enter_domain(s, game.domain_index(&s.lib, "1.8"), false)
 	testing.expect_value(t, play(s, game.current(s).solution), game.Phase.Exiting)
 	testing.expect_value(t, game.current(s).id, "1.9")
-	testing.expect_value(t, s.lives, game.LIVES)
+	testing.expect_value(t, s.lives, game.DEFAULT_SETTINGS.lives)
 
 	f := game.current(s)
 	testing.expect(t, len(f.fails) > 0, "1.9 needs a failing tap sequence")
 	if len(f.fails) == 0 do return
 	fail := f.fails[0]
-	for left := game.LIVES - 1; left >= 0; left -= 1 {
+	for left := game.DEFAULT_SETTINGS.lives - 1; left >= 0; left -= 1 {
 		testing.expect_value(t, play(s, fail), game.Phase.Dying)
 		testing.expect_value(t, game.current(s).id, "1.9")
-		testing.expect_value(t, s.lives, left > 0 ? left : game.LIVES)
+		testing.expect_value(t, s.lives, left > 0 ? left : game.DEFAULT_SETTINGS.lives)
 	}
 	testing.expect_value(t, s.lib.domains[game.checkpoint_for(s, game.domain_index(&s.lib, "1.4"))].id, "1.1")
 }

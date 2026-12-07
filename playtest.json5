@@ -1,0 +1,23 @@
+// Playtest settings. Edit this file, then build as usual (Xcode's Run button,
+// or scripts/run_desktop.sh). It is compiled into the game, so the phone build
+// picks it up with no extra step. Leave a setting out to get its default.
+{
+  // Pixelated look. The game's look is 4 (Mark, 2026-12-07).
+  //   0 or 1  off: the smooth look, for comparison
+  //   2 and up  the picture is drawn at low resolution and blown up, each
+  //             block this many points wide (a point is one iPhone "pixel"
+  //             before Retina: 3 real pixels on most iPhones). Try 2 to 6.
+  pixel: 4,
+
+  // What the pixelated look applies to:
+  //   "scene"  everything except the life dots, which stay sharp
+  //   "stars"  only the starfield in the background
+  pixel_scope: "scene",
+
+  // Lives you get at the start of each Level.
+  lives: 3,
+
+  // The Domain the game starts in, and that play loops back to after the
+  // last one.
+  start_domain: "1.1",
+}

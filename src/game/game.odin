@@ -8,7 +8,9 @@ Files in this package:
 	game.odin     state, taps, the per-frame update and Domain-to-Domain flow
 	domains.odin  the Domain library (embedded, or hot-reloaded on desktop)
 	view.odin     fitting a Domain to the screen, and rotating it
-	draw.odin    rendering
+	draw.odin     rendering
+	pixel.odin    the optional pixelated look
+	settings.odin playtest settings (playtest.json5)
 
 The simulation itself (forces, collisions, Domain files) is in src/world.
 */
@@ -40,8 +42,7 @@ MID_TURN_SLOW :: 0.3
 // sends you back to the Level's latest checkpoint you've reached (1.9; Mark,
 // 2026-12-07), or else its first Domain. You get the full count at the start of every Level,
 // including when play loops back to 1.1 after the last Domain. To try another
-// count: LIVES=5 scripts/run_desktop.sh (or -define:LIVES=5).
-LIVES :: #config(LIVES, 3)
+// count, set `lives` in playtest.json5 (settings.odin).
 
 // The lives row refills one pip at a time after a Level (re)starts.
 REFILL_STEP :: 0.12
@@ -73,7 +74,7 @@ State :: struct {
 	accum:       f32,
 	pending_taps: int,
 	attempts:    int, // tries at the current Domain
-	lives:       int, // left, out of LIVES
+	lives:       int, // left, out of settings.lives
 	lost_life:   bool, // the death playing now costs the last life
 	refill_time: f64,  // when the lives row last refilled, for its animation
 	last_flip:   f64, // time of the last flip, for the ring effect
@@ -113,14 +114,20 @@ State :: struct {
 	window_portrait: bool,
 
 	using stars: Stars,
+
+	settings: Settings,
+	pixel:    Pixel_Target, // the low-res texture for the pixelated look
 }
 
-init :: proc(s: ^State) -> bool {
+// The app passes load_settings() (playtest.json5); tests and tools get the
+// defaults unless they say otherwise.
+init :: proc(s: ^State, settings := DEFAULT_SETTINGS) -> bool {
+	s.settings = settings
 	stars_init(s)
 	if !library_load(&s.lib) do return false
-	start := domain_index(&s.lib, START_DOMAIN)
+	start := domain_index(&s.lib, s.settings.start_domain)
 	if start < 0 {
-		log.warnf("no Domain %q; starting at the first one", START_DOMAIN)
+		log.warnf("no Domain %q; starting at the first one", s.settings.start_domain)
 		start = 0
 	}
 	enter_domain(s, start, false)
@@ -160,7 +167,7 @@ restart_domain :: proc(s: ^State) {
 }
 
 refill_lives :: proc(s: ^State) {
-	s.lives = LIVES
+	s.lives = s.settings.lives
 	s.refill_time = s.time
 }
 
@@ -328,7 +335,7 @@ next_index :: proc(s: ^State, id: string) -> int {
 		if i := domain_index(&s.lib, id); i >= 0 do return i
 		log.warnf("exit leads to missing Domain %q", id)
 	}
-	if i := domain_index(&s.lib, START_DOMAIN); i >= 0 do return i
+	if i := domain_index(&s.lib, s.settings.start_domain); i >= 0 do return i
 	return 0
 }
 

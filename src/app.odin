@@ -84,7 +84,7 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 	}
 	sdl.SetRenderVSync(app.renderer, 1)
 
-	if !game.init(&app.game) {
+	if !game.init(&app.game, game.load_settings()) {
 		log.error("no Domains loaded")
 		return .FAILURE
 	}
@@ -148,6 +148,10 @@ app_event :: proc "c" (appstate: rawptr, event: ^sdl.Event) -> sdl.AppResult {
 			game.skip_domain(&app.game, 1)
 		case sdl.K_P:
 			game.skip_domain(&app.game, -1)
+		case sdl.K_X: // pixelated look: block size
+			game.cycle_pixel(&app.game)
+		case sdl.K_Z: // pixelated look: whole scene or stars only
+			game.toggle_pixel_scope(&app.game)
 		case sdl.K_O:
 			app.game.phone_mode = !app.game.phone_mode
 			app.game.window_dirty = true

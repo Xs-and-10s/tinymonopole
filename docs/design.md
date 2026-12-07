@@ -42,8 +42,16 @@ The colours carry the rules, so they must read instantly.
 | Rail         | faint bed with two lanes of drifting chevrons, orange and blue | fires each colour the way its chevrons point |
 | Flipper      | tapered lip in its charge's colour, white hinge pin at the thick end | opposite: rolls you to its tip; same: swings and kicks you off |
 | Turn line    | faint dashed neutral line, drifting                         | cross it and the screen turns          |
-| Ground       | near-black slate floor with tiny twinkling stars             | nothing                               |
+| Ground       | near-black slate floor with tiny twinkling stars (one block each) | nothing                          |
 
+- **Pixelated look (Mark, 2026-12-07).** The game is drawn pixelated: the
+  scene goes into a low-res texture and is blown up with nearest-neighbour
+  sampling, in 4-point blocks (`pixel: 4`, `pixel_scope: "scene"`, the
+  defaults in `src/game/settings.odin` and `playtest.json5`). The life dots
+  stay sharp. Thin lines are widened to one block so they don't vanish, and
+  every star is at least one block. `pixel: 0` brings back the smooth look
+  for comparison; `pixel_scope: "stars"` pixelates only the starfield.
+  Desktop keys: `X` steps the block size, `Z` swaps the scope.
 - The orb is drawn in its current polarity's colour, with a tight bright
   aura and a short trail that keeps the colour it had at each point, so you can see
   where you flipped. A flip pops the orb and sends out a ring in the new
@@ -108,8 +116,8 @@ The colours carry the rules, so they must read instantly.
   of the current Level that you've reached, or else its first Domain, with
   a full 3 again. Domain 1.9 is Level 1's checkpoint (Mark, 2026-12-07), so
   running out in the hard Domains doesn't mean replaying the tutorial.
-  The count is `LIVES` in `src/game/game.odin`; try another without editing
-  code with `LIVES=5 scripts/run_desktop.sh`. To be tuned in playtesting.
+  The count is `lives` in `playtest.json5`; on desktop
+  `LIVES=5 scripts/run_desktop.sh` overrides it. To be tuned in playtesting.
   - Lives carry over from Domain to Domain within a Level; finishing a
     Domain doesn't give one back.
   - Lives refill whenever an exit leads into the first Domain of a Level
