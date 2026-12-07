@@ -70,8 +70,10 @@ The colours carry the rules, so they must read instantly.
 - Gates are thicker than walls, with round posts at both ends as wide as the
   gate itself, and exit gates pulse. The gate you came in by (the entry
   gate) is dimmed.
-- **Lives** are a row of small off-white dots centred in the gap above the
-  Domain (or below it, if that gap is wider), outside the play area so they
+- **Lives** are a row of small dots in the orb's current colour (they flip
+  with it: orange when you're orange, blue when you're blue; Mark,
+  2026-12-07), centred in the gap above the Domain (or below it, if that
+  gap is wider), outside the play area so they
   never cover anything. Dots read the same with the phone turned. A full dot
   is a life left; a faint ring is one used. When a black hole takes you, the
   dot you're losing flares and drains while the orb spirals in. Losing the

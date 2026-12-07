@@ -635,8 +635,8 @@ draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 }
 
 // ---------------------------------------------------------------------------
-// Lives: a row of small off-white pips centred in the gap between the Domain
-// and the top (or bottom, if that gap is wider) of the safe area. They are
+// Lives: a row of small pips in the orb's current colour (they flip with
+// it), centred in the gap between the Domain and the top (or bottom, if that gap is wider) of the safe area. They are
 // drawn in screen space, but they're dots, so they read the same with the
 // phone turned. A full pip is a life left; a faint ring is one used. The pip
 // you're losing flares and drains while the orb spirals into the hole, and
@@ -664,10 +664,12 @@ draw_lives :: proc(s: ^State, r: ^sdl.Renderer) {
 	step := rad * 3.4
 	x0 := sx + sw / 2 - step * f32(LIVES - 1) / 2
 
+	// The pips take the orb's colour, so they flip with it.
+	col := charge_color(s.sim.charge)
 	since_refill := f32(s.time - s.refill_time)
 	for i in 0 ..< LIVES {
 		p := Vec2{x0 + step * f32(i), y}
-		ring(r, px, p, rad * 0.78, rad, with_alpha(NEUTRAL, 0.22))
+		ring(r, px, p, rad * 0.78, rad, with_alpha(col, 0.3))
 
 		full: f32 = 0
 		swell: f32 = 1
@@ -684,8 +686,8 @@ draw_lives :: proc(s: ^State, r: ^sdl.Renderer) {
 			}
 		}
 		if full <= 0.01 do continue
-		halo(r, px, p, p, rad * swell, rad * swell * 1.9, with_alpha(NEUTRAL, 0.3 * full))
-		disc(r, px, p, rad * swell * (0.4 + 0.6 * full), with_alpha(NEUTRAL, LIFE_ALPHA * full))
+		halo(r, px, p, p, rad * swell, rad * swell * 1.9, with_alpha(col, 0.35 * full))
+		disc(r, px, p, rad * swell * (0.4 + 0.6 * full), with_alpha(col, LIFE_ALPHA * full))
 	}
 }
 
