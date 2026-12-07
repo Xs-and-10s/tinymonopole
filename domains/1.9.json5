@@ -1,0 +1,45 @@
+// Domain 1.9: "Pinball", the first of Level 1's hard Domains, and the first
+// with an open edge: the top left corner has no walls, and leaving through
+// it costs a life.
+//
+// You come out of 1.8's gate blue, in a pocket in the bottom right corner.
+// Tap: orange, the gate fires you up, the slanted wall at the top banks you
+// down across the table, and the blue flipper on the left catches you and
+// rolls you to its tip. Tap at the tip (any time): blue, the flipper kicks
+// you up and right at the negative exit on the right edge, which pushes you
+// away while you're blue. Tap again in flight, 0.2 to 0.45 s after the kick:
+// orange, and the exit pulls you in. Miss that tap (too soon, too late, or
+// not at all) and the exit throws you up and left, out of the open corner.
+// A tap during the first, long flight is safe: you float, and another tap
+// brings you back down onto the flipper.
+{
+  id: "1.9",
+  orientation: "portrait",
+  size: [9.5, 20],
+  start: { at: [6.75, 19.45], charge: "neg" },
+  checkpoint: true, // Mark, 2026-12-07: run out of lives from here on and you restart here
+  bodies: [
+    // 1.8's exit gate, now behind you (bottom right)
+    { kind: "gate", role: "entry", charge: "pos", a: [5, 20], b: [8.5, 20] },
+    // the launch pocket's wall
+    { kind: "wall", a: [4.7, 20], b: [4.7, 16.18] },
+    // the slanted wall at the top that banks the launch down onto the flipper
+    { kind: "wall", a: [4.5, 1.2], b: [9.5, 2.4] },
+    // the flippers: blue on the left (it catches you orange), orange on the right
+    { kind: "flipper", charge: "neg", a: [0, 16.18], b: [1.75, 17.44] },
+    { kind: "flipper", charge: "pos", a: [4.7, 16.18], b: [3.37, 17.55] },
+    // the way out: negative, so pass through it orange. A short range, so
+    // it only pulls you in from close by.
+    { kind: "gate", charge: "neg", a: [9.5, 10], b: [9.5, 13.5], range: 1.5 },
+    // the open corner
+    { kind: "void", a: [0, 0], b: [3, 0] },
+    { kind: "void", a: [0, 0], b: [0, 6] },
+  ],
+  solution: [0.5, 6.5, 6.8],
+  window: [0.2, 0.45],
+  fails: [
+    [0.5, 6.5],      // no tap in flight
+    [0.5, 6.5, 6.6], // too soon
+    [0.5, 6.5, 7.2], // too late
+  ],
+}

@@ -59,6 +59,8 @@ small margin. The Domain's edges are always solid neutral walls.
 | `bodies`      | list                     | Everything in the Domain.                                                               |
 | `solution`    | list of seconds          | Tap times that finish it. Tests only.                                                   |
 | `window`      | `[from, to]` seconds     | Optional. The last tap of `solution` works anywhere this long after the tap before it. Tests check it. |
+| `fails`       | list of tap lists        | Optional. Mistakes the Domain punishes: each tap sequence must cost a life (black hole or open edge). Tests check it. |
+| `checkpoint`  | bool                     | Optional. Losing your last life here, or in a later Domain of the same Level, restarts you here instead of at the Level's first Domain. Arriving here refills lives. |
 
 ### Bodies
 
@@ -66,9 +68,9 @@ Every body has a `kind`. Keys left out take the kind's default.
 
 | Key        | Applies to       | Meaning                                                                        |
 |------------|------------------|--------------------------------------------------------------------------------|
-| `kind`     | all              | `wall`, `pole`, `gate`, `hole`, `rail`, `flipper`, `turn`                      |
+| `kind`     | all              | `wall`, `pole`, `gate`, `hole`, `rail`, `flipper`, `turn`, `void`              |
 | `charge`   | wall, pole, gate, rail, flipper | `pos`, `neg`, or `neutral` (default). Gates and flippers must be charged. Rails: the charge fired from `a` to `b` (default `pos`); the other charge goes from `b` to `a`. |
-| `a`, `b`   | wall, gate, rail, flipper, turn | The segment's two ends (a rail's centre line; a flipper's hinge and tip; a turn line). |
+| `a`, `b`   | wall, gate, rail, flipper, turn, void | The segment's two ends (a rail's centre line; a flipper's hinge and tip; a turn line; an open stretch of edge). |
 | `at`       | pole, hole       | Centre.                                                                        |
 | `radius`   | all              | Disc radius, or half a segment's thickness. Holes: the core you mustn't touch. Rails: half the bed's width. |
 | `strength` | all              | Peak acceleration at contact (charges), mass (holes), or a rail's constant push. |
@@ -88,9 +90,15 @@ Defaults:
 | rail | 0.6    | 22       | (none: acts only inside its bed) |
 | flipper | 0.14 | 30      | 2.5   |
 | turn | (none: a line, not solid, no field) | | |
+| void | (none: an opening, not solid, no field) | | |
 
 A rail is not solid and has no walls of its own: line it with neutral walls,
 and close one end with a gate or wall if it should pin you.
+
+A `void` is an **open edge**: a stretch of an edge of the region in play (or
+of a turn's region) with no wall. It must lie exactly along that edge. The
+orb passes through it, and once its centre is past the edge it's out: that
+costs a life, like a black hole.
 
 ## Growing the format
 

@@ -80,6 +80,11 @@ The colours carry the rules, so they must read instantly.
   last one dims the Domain fully before you're sent back, and whenever lives
   refill the dots pop back in one after another. **(provisional: look and
   placement)**
+- **Open edges.** Where an edge is open, the thin frame stops at a small
+  neutral post on each side of the gap, and the floor darkens toward the
+  gap over about a unit, so "no wall" reads as "nothing there". Leave
+  through it and the orb carries on out, shrinking and fading, while the
+  life dot drains. **(provisional: look)**
 - No text in play. Debug builds show the Domain id, try count and lives in a
   corner, for development only.
 
@@ -93,23 +98,28 @@ The colours carry the rules, so they must read instantly.
 - The Domain you arrive in starts at the gate you left by, now an **entry
   gate**: it keeps its charge and position on screen, and you keep your
   polarity. It is a charged wall; you can't leave through it.
-- The Domain's edges are solid neutral walls. **(provisional)**
+- The Domain's edges are solid neutral walls, except where a Domain from
+  1.9 on leaves part of an edge **open** (a `void` in its file). Leaving
+  through an open edge costs a life.
 - **Lives** (Mark, 2026-12-06). You start each Level with 3 lives.
-  Touching a black hole's core costs one. If you have any left, the Domain
-  restarts (polarity reset to the Domain's start). Losing the last one sends
-  you back to the first Domain of the current Level, with a full 3 again.
+  Touching a black hole's core, or leaving through an open edge, costs one.
+  If you have any left, the Domain restarts (polarity reset to the Domain's
+  start). Losing the last one sends you back to the latest **checkpoint**
+  of the current Level that you've reached, or else its first Domain, with
+  a full 3 again. Domain 1.9 is Level 1's checkpoint (Mark, 2026-12-07), so
+  running out in the hard Domains doesn't mean replaying the tutorial.
   The count is `LIVES` in `src/game/game.odin`; try another without editing
   code with `LIVES=5 scripts/run_desktop.sh`. To be tuned in playtesting.
   - Lives carry over from Domain to Domain within a Level; finishing a
     Domain doesn't give one back.
-  - Lives refill whenever an exit leads into the first Domain of a Level.
-    That covers the end of Level 1 for now: 1.8's exit loops back to 1.1,
-    which counts as starting Level 1 again, so you get a full 3.
+  - Lives refill whenever an exit leads into the first Domain of a Level
+    or into a checkpoint. That covers 1.8 to 1.9, and the end of Level 1
+    for now: 1.9's exit loops back to 1.1, which counts as starting Level 1
+    again, so you get a full 3.
   - The desktop dev keys N and P (skip Domain) refill lives; R (restart)
     doesn't cost one. Neither exists on the phone.
   - There is no score. Stuck detection was floated (2026-12-06) but is
-    not built. Going out of bounds costing a life is proposed for 1.9 to
-    1.11 (see "Proposed: the hard end of Level 1"), not built.
+    not built.
 - After the last Domain of the slice, play continues from 1.1. **(provisional)**
 
 ### Orientation
@@ -347,13 +357,54 @@ gate at its far end pulls you in. Tap at the wrong point and you're thrown
 back to the gate you came in by, or into the black hole in the bottom left
 corner (which also catches you if the orbit decays onto the pole). The
 first lap's window is 0.75 to 1.15 s after the launch; the second lap has
-one too. The exit leads to Level 2, which doesn't exist yet, so for now
-play goes back to the start of Level 1, with lives refilled. (If the
-proposed 1.9 to 1.11 below are built, 1.8 leads to 1.9 instead.)
+one too. The exit leads to 1.9. (Its gate moved up from y 12-17 to
+11.5-15 on 2026-12-07 so that you arrive in 1.9's bottom right corner; the
+solution and window are unchanged.)
 
-### Proposed: the hard end of Level 1 (not built)
+**1.9 "Pinball" (portrait).** *The first hard Domain, and Level 1's
+checkpoint. Combines: a gate launch (1.1), flippers (1.7), the mid-flight
+tap (1.4); first open edge.* You arrive in a pocket in the bottom right
+corner through 1.8's positive gate, blue. A blue flipper is hinged on the
+left wall near the bottom and an orange one on the pocket's wall, tips
+pointing in; a slanted wall cuts across the top right corner; the exit is
+a *negative* gate low on the right edge, with a short range (1.5), and the
+top left corner is open: no wall along the first 3 units of the top edge
+or the first 6 of the left edge.
 
-**Status: sketch for Mark to approve (2026-12-07). Nothing here is built.**
+- *Solution (3 taps).* Tap 1 (any time): orange, the gate fires you up,
+  the slanted wall banks you down across the table, and the blue flipper
+  catches you and rolls you to its tip (about 5 s in all). Tap 2 (at the
+  tip, any time): blue, the flipper kicks you up and right at the exit,
+  which pushes you away while you're blue. Tap 3, in flight, 0.2 to
+  0.45 s after the kick: orange, and the exit pulls you in.
+- *Failure modes.* Miss tap 3 (too soon, too late, or not at all) and the
+  exit throws you up and left, off the slanted wall and out of the open
+  corner: a life. Tests play all three.
+- *Forgiving parts.* A tap during the long first flight is safe: you float
+  near the top, and another tap brings you back down onto the flipper. A
+  kick from short of the tip mostly still works.
+
+How it differs from the sketch (2026-12-07): the sketch had an orange
+bumper to land on after the kick, a black hole, and the drain between the
+flippers. In the simulation the bumper catch and the hole made the outcome
+swing wildly with tiny changes to the layout (the same problem as 1.5's
+second bumper): a layout that worked stopped working when its numbers
+were rounded to two decimals. So the third tap became a 1.4-style
+mid-flight tap into the exit, which holds up, and the open edge moved from
+between the flippers to the top left corner, because there's no gravity:
+nothing ever fell into a drain at the bottom. The layout was chosen by
+searching thousands in the simulation and keeping one whose solution,
+window and failures survive every coordinate being nudged by up to 0.03.
+The orange flipper is part of the table's shape: its field bends the kick
+toward the exit, and without it every kick misses. The exit's place puts
+1.10's entry on its top edge (landscape x 10 to 13.5), not its left edge
+as sketched below.
+
+### Proposed: the hard end of Level 1
+
+**Status: sketch, approved by Mark 2026-12-07 to build one at a time. 1.9
+is built (see "1.9 "Pinball"" above, which replaces the 1.9 sketch here);
+1.10 and 1.11 are not.**
 Layouts, numbers and windows are targets; as with 1.5 and 1.7, the
 simulation will move things, and anything that turns chaotic gets
 simplified before it's committed.
@@ -499,7 +550,9 @@ end and a negative exit gate at its far left end.
   to rest and breathe, two moments of real tension, and a payoff that
   shows off the turn once more.
 
-**Engine support needed.**
+**Engine support.** Built with 1.9: 1 (open edges), 2 (`fails`), 4
+(checkpoints) and 5 (1.8 leads to 1.9; for now 1.9's exit loops back to
+1.1). Not built yet: 3 (`windows`), which 1.10 needs.
 
 1. **Open edges.** A new body kind, `void`: a segment lying on an edge of
    the region in play, where that edge has no wall. Its validator checks

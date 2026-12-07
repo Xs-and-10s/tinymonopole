@@ -33,6 +33,7 @@ Kind :: enum u8 {
 	rail, // a corridor that fires one charge from a to b and the other from b to a; not solid
 	flipper, // a short charged lip hinged at a, tip at b: rolls you to its tip, or kicks you off it
 	turn, // a line that, when the orb crosses it, turns the screen to show `region`; not solid
+	void, // a gap in an edge of the region in play: no wall there, and leaving through it costs a life
 }
 
 Role :: enum u8 {
@@ -88,6 +89,12 @@ Domain :: struct {
 	// solution works anywhere from window[0] to window[1] seconds after the
 	// tap before it. The tests check both ends and the middle.
 	window:      [2]f32,
+	// Optional: tap sequences that must cost a life (a black hole or an open
+	// edge). Tests play each one; they pin down the Domain's failure modes.
+	fails:       [][]f32,
+	// Optional: losing your last life in this Domain or a later one of the
+	// same Level restarts you here instead of at the Level's first Domain.
+	checkpoint:  bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -96,9 +103,9 @@ Domain :: struct {
 ORB_RADIUS :: 0.35
 
 // Defaults per kind, used where a Domain file leaves the value out.
-DEFAULT_RADIUS   := [Kind]f32{.wall = 0.08, .pole = 0.5, .gate = 0.2, .hole = 0.65, .rail = 0.6, .flipper = 0.14, .turn = 0}
-DEFAULT_STRENGTH := [Kind]f32{.wall = 30, .pole = 40, .gate = 40, .hole = 140, .rail = 22, .flipper = 30, .turn = 0}
-DEFAULT_RANGE    := [Kind]f32{.wall = 3, .pole = 5, .gate = 6, .hole = 9, .rail = 0, .flipper = 2.5, .turn = 0} // rails act only inside
+DEFAULT_RADIUS   := [Kind]f32{.wall = 0.08, .pole = 0.5, .gate = 0.2, .hole = 0.65, .rail = 0.6, .flipper = 0.14, .turn = 0, .void = 0}
+DEFAULT_STRENGTH := [Kind]f32{.wall = 30, .pole = 40, .gate = 40, .hole = 140, .rail = 22, .flipper = 30, .turn = 0, .void = 0}
+DEFAULT_RANGE    := [Kind]f32{.wall = 3, .pole = 5, .gate = 6, .hole = 9, .rail = 0, .flipper = 2.5, .turn = 0, .void = 0} // rails act only inside
 
 DRAG           :: 0.25 // velocity lost per second, as a fraction (air feel)
 MAX_SPEED      :: 22.0 // units per second; keeps collisions honest and motion readable
@@ -162,9 +169,55 @@ validate :: proc(f: ^Domain) -> string {
 		}
 		if b.kind == .flipper && b.charge == .neutral do return fmt.tprintf("%s: a flipper must be charged", f.id)
 		if b.kind == .turn && (b.region[2] <= 0 || b.region[3] <= 0) do return fmt.tprintf("%s: a turn needs a region", f.id)
+		if b.kind == .void && !void_on_an_edge(f, b) {
+			return fmt.tprintf("%s: an open edge (void %v to %v) must lie along an edge of the region in play or of a turn's region", f.id, b.a, b.b)
+		}
 	}
 	if exits == 0 do return fmt.tprintf("%s: no exit gate", f.id)
 	return ""
+}
+
+// Which edge of `r` (0 left, 1 right, 2 top, 3 bottom) the void lies along,
+// and the span it opens along that edge; edge -1 if none.
+void_span :: proc(r: Rect, b: Body) -> (edge: int, lo, hi: f32) {
+	EPS :: 0.01
+	x0, y0, x1, y1 := r[0], r[1], r[0] + r[2], r[1] + r[3]
+	vertical := abs(b.a.x - b.b.x) < EPS
+	horizontal := abs(b.a.y - b.b.y) < EPS
+	if vertical {
+		lo, hi = min(b.a.y, b.b.y), max(b.a.y, b.b.y)
+		if lo < y0 - EPS || hi > y1 + EPS do return -1, 0, 0
+		if abs(b.a.x - x0) < EPS do return 0, lo, hi
+		if abs(b.a.x - x1) < EPS do return 1, lo, hi
+	} else if horizontal {
+		lo, hi = min(b.a.x, b.b.x), max(b.a.x, b.b.x)
+		if lo < x0 - EPS || hi > x1 + EPS do return -1, 0, 0
+		if abs(b.a.y - y0) < EPS do return 2, lo, hi
+		if abs(b.a.y - y1) < EPS do return 3, lo, hi
+	}
+	return -1, 0, 0
+}
+
+@(private)
+void_on_an_edge :: proc(f: ^Domain, v: Body) -> bool {
+	if e, _, _ := void_span(f.region, v); e >= 0 do return true
+	for b in f.bodies {
+		if b.kind != .turn do continue
+		if e, _, _ := void_span(b.region, v); e >= 0 do return true
+	}
+	return false
+}
+
+// Whether the orb at p is level with an opening in edge `edge` of region r,
+// so that edge has no wall where the orb is.
+edge_open :: proc(f: ^Domain, r: Rect, p: Vec2, edge: int) -> bool {
+	along := edge < 2 ? p.y : p.x
+	for b in f.bodies {
+		if b.kind != .void do continue
+		e, lo, hi := void_span(r, b)
+		if e == edge && along > lo && along < hi do return true
+	}
+	return false
 }
 
 // ---------------------------------------------------------------------------
@@ -175,6 +228,7 @@ Event :: enum {
 	Exit,     // passed through an exit gate (Sim.gate says which)
 	Consumed, // fell into a black hole (Sim.gate says which body)
 	Turn,     // crossed a turn line (Sim.gate says which); Sim.region is now its region
+	Out,      // left the region through an open edge (Sim.gate says which void)
 }
 
 Sim :: struct {
@@ -248,7 +302,7 @@ closest_on_segment :: proc(p, a, b: Vec2) -> Vec2 {
 surface :: proc(b: Body, p: Vec2) -> (dist: f32, n: Vec2) {
 	q: Vec2
 	switch b.kind {
-	case .wall, .gate, .rail, .flipper, .turn: q = closest_on_segment(p, b.a, b.b)
+	case .wall, .gate, .rail, .flipper, .turn, .void: q = closest_on_segment(p, b.a, b.b)
 	case .pole, .hole: q = b.at
 	}
 	d := p - q
@@ -258,7 +312,7 @@ surface :: proc(b: Body, p: Vec2) -> (dist: f32, n: Vec2) {
 }
 
 solid :: proc(b: Body) -> bool {
-	return b.kind != .hole && b.kind != .rail && b.kind != .turn
+	return b.kind != .hole && b.kind != .rail && b.kind != .turn && b.kind != .void
 }
 
 // How far along a flipper p is, from 0 at the hinge (a) to 1 at the tip (b).
@@ -321,7 +375,7 @@ accel :: proc(f: ^Domain, p: Vec2, c: Charge) -> Vec2 {
 			a += rail_push(b, p, c)
 			continue
 		}
-		if b.kind == .turn || b.charge == .neutral do continue
+		if b.kind == .turn || b.kind == .void || b.charge == .neutral do continue
 		dist, n := surface(b, p)
 		gap := max(dist - ORB_RADIUS, 0)
 		if gap >= b.range do continue
@@ -423,6 +477,7 @@ step :: proc(s: ^Sim) -> Event {
 		if contact_velocity(s, dist, n, acc, belt) do s.touching = true
 	}
 	for e in 0 ..< 4 {
+		if edge_open(f, s.region, s.pos, e) do continue
 		dist, n := edge_contact(s.region, s.pos, e)
 		if contact_velocity(s, dist, n, acc) do s.touching = true
 	}
@@ -440,6 +495,7 @@ step :: proc(s: ^Sim) -> Event {
 			if resolve(s, dist, n, bounce) do s.touching = true
 		}
 		for e in 0 ..< 4 {
+			if edge_open(f, s.region, s.pos, e) do continue
 			dist, n := edge_contact(s.region, s.pos, e)
 			if resolve(s, dist, n, BOUNCE_NEUTRAL) do s.touching = true
 		}
@@ -462,8 +518,20 @@ step :: proc(s: ^Sim) -> Event {
 			}
 		case .turn:
 			if i < 64 && i not_in s.turned && segments_cross(prev, s.pos, b.a, b.b) do turn = i
-		case .wall, .pole, .rail, .flipper:
+		case .wall, .pole, .rail, .flipper, .void:
 		}
+	}
+	// Out through an open edge: the orb's centre is past the edge's line.
+	// (Elsewhere the edge is a wall, so the orb can't get there.)
+	for e in 0 ..< 4 {
+		dist, _ := edge_contact(s.region, s.pos, e)
+		if dist >= 0 do continue
+		s.gate = -1
+		for b, i in f.bodies {
+			if b.kind != .void do continue
+			if ve, _, _ := void_span(s.region, b); ve == e do s.gate = i
+		}
+		return .Out
 	}
 	if turn >= 0 {
 		// One way: once crossed, a turn stays turned for this attempt.

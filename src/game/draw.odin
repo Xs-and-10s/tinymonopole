@@ -283,8 +283,8 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 		fill(r, v, floor[:], with_alpha(DOMAIN_FLOOR, fade))
 	}
 	draw_stars(s, r)
-	if s.mid_turn > 0 do draw_edges(r, v, s.turn_from_region, fade * (1 - turn_k))
-	draw_edges(r, v, region, fade * turn_k)
+	if s.mid_turn > 0 do draw_edges(r, v, f, s.turn_from_region, fade * (1 - turn_k))
+	draw_edges(r, v, f, region, fade * turn_k)
 
 	// A Domain that shows only part of itself at a time hides the rest,
 	// except while it turns, when you see the new part come round.
@@ -324,12 +324,64 @@ rect_corners :: proc(q: world.Rect) -> [4]Vec2 {
 	return {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}
 }
 
-// The edges of the part in play are neutral walls: a thin, square-cornered frame.
-draw_edges :: proc(r: ^sdl.Renderer, v: View, q: world.Rect, fade: f32) {
+// The edges of the part in play are neutral walls: a thin, square-cornered
+// frame. Where an edge is open (a `void`), the frame stops at a small post
+// on each side of the gap, and the floor darkens toward the gap, so "no
+// wall" reads as "nothing there".
+OPEN_FADE :: 1.2 // world units over which the floor darkens toward an open edge
+
+draw_edges :: proc(r: ^sdl.Renderer, v: View, f: ^world.Domain, q: world.Rect, fade: f32) {
 	col := with_alpha(NEUTRAL, 0.35 * fade)
+	post := with_alpha(NEUTRAL, 0.8 * fade)
 	t: f32 = 0.04
 	k := rect_corners(q)
-	for i in 0 ..< 4 do box(r, v, k[i], k[(i + 1) % 4], t, col)
+	// Corners in edge order: left (k3 to k0), right (k1 to k2), top (k0 to
+	// k1), bottom (k3 to k2), so each runs low to high along its edge.
+	sides := [4][2]Vec2{{k[0], k[3]}, {k[1], k[2]}, {k[0], k[1]}, {k[3], k[2]}}
+	inward := [4]Vec2{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	for e in 0 ..< 4 {
+		a, b := sides[e][0], sides[e][1]
+		vertical := e < 2
+		at :: proc(a: Vec2, vertical: bool, u: f32) -> Vec2 {
+			return vertical ? Vec2{a.x, u} : Vec2{u, a.y}
+		}
+		lo := vertical ? a.y : a.x
+		hi := vertical ? b.y : b.x
+		// The open spans on this edge, sorted (there are only ever a few).
+		spans: [8][2]f32
+		n := 0
+		for body in f.bodies {
+			if body.kind != .void || n == len(spans) do continue
+			ve, s0, s1 := world.void_span(q, body)
+			if ve != e do continue
+			spans[n] = {s0, s1}
+			n += 1
+		}
+		for i in 1 ..< n {
+			for j := i; j > 0 && spans[j][0] < spans[j - 1][0]; j -= 1 do spans[j], spans[j - 1] = spans[j - 1], spans[j]
+		}
+		cur := lo
+		for i in 0 ..< n {
+			if spans[i][0] > cur do box(r, v, at(a, vertical, cur), at(a, vertical, spans[i][0]), t, col)
+			p0, p1 := at(a, vertical, spans[i][0]), at(a, vertical, spans[i][1])
+			shade(r, v, p0, p1, inward[e] * OPEN_FADE, with_alpha(GROUND, 0.85 * fade))
+			box(r, v, p0, p0 + inward[e] * 0.01, 0.1, post)
+			box(r, v, p1, p1 + inward[e] * 0.01, 0.1, post)
+			cur = max(cur, spans[i][1])
+		}
+		if hi > cur do box(r, v, at(a, vertical, cur), b, t, col)
+	}
+}
+
+// A quad from the segment p0-p1 to the same segment moved by `depth`,
+// coloured `col` along p0-p1 and fading to nothing at the far side.
+shade :: proc(r: ^sdl.Renderer, v: View, p0, p1, depth: Vec2, col: Color) {
+	if col.a <= 0.002 do return
+	clear := with_alpha(col, 0)
+	a, b := to_screen(v, p0), to_screen(v, p1)
+	c0, c1 := to_screen(v, p0 + depth), to_screen(v, p1 + depth)
+	verts := [6]sdl.Vertex{vert(a, col), vert(b, col), vert(c1, clear), vert(a, col), vert(c1, clear), vert(c0, clear)}
+	sdl.RenderGeometry(r, nil, &verts[0], 6, nil, 0)
 }
 
 // How brightly a body glows: exit gates pulse, the entry gate is dimmed.
@@ -353,7 +405,7 @@ draw_field :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f3
 		if b.charge == .neutral do return
 		a, e := ends(b)
 		field(r, v, a, e, b.radius, b.range, charge_color(b.charge), glow_strength(s, b) * fade)
-	case .turn:
+	case .turn, .void:
 	}
 }
 
@@ -362,7 +414,7 @@ draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 	case .hole:
 		// a tight lensing glow just outside the core
 		halo(r, v, b.at, b.at, b.radius * 1.1, b.radius * 1.75, with_alpha(HOLE_RIM, 0.22 * fade))
-	case .rail, .turn:
+	case .rail, .turn, .void:
 	case .flipper:
 		tip := flipper_tip(s, b)
 		aura(r, v, b.a, tip, b.radius, charge_light(b.charge), fade)
@@ -375,7 +427,7 @@ draw_aura :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 
 ends :: proc(b: world.Body) -> (a, e: Vec2) {
 	switch b.kind {
-	case .wall, .gate, .rail, .flipper, .turn: return b.a, b.b
+	case .wall, .gate, .rail, .flipper, .turn, .void: return b.a, b.b
 	case .pole, .hole: return b.at, b.at
 	}
 	return
@@ -414,6 +466,7 @@ draw_body :: proc(s: ^State, r: ^sdl.Renderer, v: View, b: world.Body, fade: f32
 		draw_flipper(s, r, v, b, fade)
 	case .turn:
 		draw_turn(s, r, v, b, fade)
+	case .void: // drawn with the edges
 	}
 }
 
@@ -598,6 +651,14 @@ draw_orb :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 		size = 1 - 0.8 * k
 		alpha = 1 - ease((s.phase_time - EXIT_TIME * 0.5) / (EXIT_TIME * 0.5))
 	case .Dying:
+		if s.fell_out {
+			// Off an open edge: the orb carries on out, shrinking and fading.
+			k := ease(s.phase_time / (DIE_TIME * 0.7))
+			pos = s.death_pos + s.death_vel * (s.phase_time * (1 - 0.5 * k))
+			size = 1 - 0.85 * k
+			alpha = 1 - k
+			break
+		}
 		// Spiral in.
 		k := ease(s.phase_time / (DIE_TIME * 0.7))
 		d := s.death_pos - s.hole_point
