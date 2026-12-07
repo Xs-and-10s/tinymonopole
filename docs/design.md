@@ -137,10 +137,15 @@ The colours carry the rules, so they must read instantly.
     rest of the path, the path reaches nothing, and the orb comes to rest.
     A slow crawl that still gets somewhere never counts. It also waits
     until the orb has been crawling (under 0.6 units/s) for 1.5 s.
-    Where it can happen in Level 1: 1.9, if you tap once more during the
-    first long flight and then stop (you float out of reach and drift to
-    rest mid-table, about 1 random run in 5); 1.1 after a double tap at
-    launch 0.13 to 0.15 s apart; rarely 1.5, 1.7, 1.8, 1.11. `stuck:
+    Where it can happen in Level 1: 1.1 after a double tap at launch 0.13
+    to 0.15 s apart; rarely 1.5, 1.7, 1.8, 1.9, 1.11 (about 6% of random
+    1.9 plays that stop tapping, mostly as orange in the upper left).
+    1.9's common case (an extra tap in the first flight, then stopping,
+    about 1 random run in 3) was tuned away before TestFlight: the launch
+    gate's field now reaches up the table (range 9, strength 30) and draws
+    a blue floater down onto the orange flipper, whose kick then sends you
+    out of the open corner (a quick, readable lost life instead of a
+    15-second stall). `stuck:
     false` in `playtest.json5` turns it off. No restart gesture (long
     press) unless Mark asks for one.
 - After the last Domain of the slice, play continues from 1.1. **(provisional)**

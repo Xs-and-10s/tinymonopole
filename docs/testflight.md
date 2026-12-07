@@ -105,10 +105,13 @@ already done (see "What's already set up"). Checked against Apple's pages on
   iPads have no haptics, and the game is portrait-locked there too. To keep
   this beta iPhone-only, set it to `"1"`. That's your call; nothing else
   changes.
-- **Known gameplay note for testers:** 1.9 can leave you floating out of
-  reach if you tap during the first long flight; stuck detection then costs a
-  life after about 15 s. It may be worth tuning 1.9 before the outside
-  playtest.
+- **1.9 tuned (2026-12-07):** an extra tap during the first long flight
+  no longer leaves you floating out of reach; you're drawn down onto the
+  orange flipper, and its kick sends you out of the open corner (a lost
+  life). Stuck detection stays as a safety net for the rare spots left.
+- **iPad checked (2026-12-07):** renders at iPad mini and 12.9" iPad Pro
+  sizes look right: Domains fit by height with stars at the sides; the title
+  and end card read fine; the life dots sit small at the top.
 
 ## Sources
 
