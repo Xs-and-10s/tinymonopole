@@ -668,45 +668,42 @@ entry; a title screen; and a clear "Level complete" moment after 1.11.
 Then one Domain teasing Level 2 with a new element, to show the game keeps
 growing.
 
-## Proposed: audio (waiting on Mark's pick)
+## Sound
 
-Same approach as Sinefield: every sound is synthesized in code at startup or
-on the fly, nothing loaded from disk, so no asset licences. The mixer,
-latency sync (Bluetooth vs speaker) and the WAV preview tool come over from
-`sinefield-odin`. Style matches the pixel look: chiptune-ish (square and
-triangle waves, noise bursts) with a gentle low-pass so it isn't harsh.
+Mark chose (2026-12-07) **sound effects only, no music**. Every sound is
+synthesized in code (`src/game/audio.odin`), nothing loaded from disk, so no
+asset licences. The mixer and iOS latency reading come from Sinefield. Style
+matches the pixel look: chiptune-ish square, pulse and triangle waves and
+noise.
 
-Each sound says which charge you are, the way colour does: positive sounds
-sit higher and brighter, negative lower and rounder.
+Sound carries polarity the way colour does: positive is higher and brighter
+(pulse waves), negative lower and rounder (triangle waves).
 
-| Event                 | Sound                                                      |
-|-----------------------|------------------------------------------------------------|
-| Tap (polarity flip)   | Short two-note blip, rising to positive, falling to negative |
-| Gate field pulling you| Soft hum that rises in pitch as you get closer             |
-| Gate entry (Domain complete) | Bright three-note arpeggio, plus a whoosh            |
-| Wall bounce / impact pop | Click whose loudness follows impact speed              |
-| Rail                  | Buzzing ratchet while on the bed, pitch from speed         |
-| Bumper                | Springy "boing" (pitch bend down)                          |
-| Flipper kick          | Snappy thwack, louder for longer reach                     |
-| Turn (1.8 slow-mo)    | Pitch of everything drops while time slows                 |
-| Black hole pull       | Low rumble that swells as you near it                      |
-| Life lost (hole or Out) | Falling "wah" and a noise burst                         |
-| Last life / checkpoint restart | Longer descending phrase                          |
-| Level 1 complete (1.11 exit) | Short fanfare                                        |
+| Event                          | Sound                                                        |
+|--------------------------------|--------------------------------------------------------------|
+| Tap (polarity flip)            | Two-note blip, up a fourth to positive, down one to negative |
+| An exit gate pulling you       | Live hum (two notes a fifth apart) climbing an octave as you near it |
+| Gate entry                     | Bright four-note rising arpeggio                             |
+| Wall or edge bounce            | Click, louder for harder hits; silent below 0.8 units/s      |
+| Charged pole (bumper) bounce   | Springy "boing"                                              |
+| Flipper kick                   | Thwack, louder the nearer the tip                            |
+| On a rail                      | Live buzz, pitch rising with speed                           |
+| Near a black hole              | Live low rumble, swelling as you near it                     |
+| Into a black hole              | Falling "wah" into a thump                                   |
+| Off an open edge               | Falling whistle                                              |
+| Last life lost                 | Slow four-note fall, just after the above                    |
+| Turn line (1.8, 1.11)          | Whoosh; sounds started during the slow-mo play 30% lower     |
+| Level 1's last gate (1.11)     | Short fanfare instead of the arpeggio                        |
 
-**Music, the choice for Mark:** (a) SFX only; (b) SFX plus a quiet generative
-drone/arpeggio that follows your polarity (key or timbre flips with each
-tap) and thickens in the hard Domains (recommended: one tap changes the
-music, which fits "one input"); (c) SFX plus a composed chiptune loop per
-Level.
-
-Playtest knobs go in `playtest.json5`: `volume` (0 to 1), `sfx_volume`,
-`music_volume`, `mute`. iOS uses SDL's "ambient" audio session, so the
-ringer switch silences the game and the player's own music keeps playing.
+Playtest knobs in `playtest.json5`: `volume`, `sfx_volume` (0 to 1) and
+`mute`. On iOS the "ambient" audio session means the ringer switch silences
+the game and the player's own music keeps playing.
+`odin run tools/audio_preview -- out_dir` renders Level 1 and a few deaths
+to WAV with no device, and prints when each sound starts.
 
 ## Not in the slice yet
 
-Sound and haptics, a menu, saving progress, Android build glue (the code is
+Haptics, a menu, saving progress, Android build glue (the code is
 kept portable; see README), accelerometer-based landscape side.
 
 ## Open questions for Mark

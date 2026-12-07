@@ -37,7 +37,10 @@ App :: struct {
 	renderer:   ^sdl.Renderer,
 	last_ticks: u64,
 	paused:     bool,
+	audio:      game.Audio, // before `game`: after it, the name means the field
 	game:       game.State,
+	next_latency_check: u64,
+	last_latency:       f64,
 }
 
 app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.AppResult {
@@ -59,7 +62,13 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 		sdl.SetHint(sdl.HINT_MOUSE_TOUCH_EVENTS, "1")
 	}
 
-	if !sdl.Init({.VIDEO}) {
+	// iOS: "ambient" means the ringer switch silences the game and the
+	// player's own music keeps playing. Small device buffers keep a tap's
+	// sound close to the tap.
+	sdl.SetHint(sdl.HINT_AUDIO_CATEGORY, "ambient")
+	sdl.SetHint(sdl.HINT_AUDIO_DEVICE_SAMPLE_FRAMES, game.AUDIO_DEVICE_FRAMES)
+
+	if !sdl.Init({.VIDEO, .AUDIO}) {
 		log.errorf("SDL_Init failed: %s", sdl.GetError())
 		return .FAILURE
 	}
@@ -89,6 +98,10 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 		return .FAILURE
 	}
 
+	if !game.audio_init(&app.audio) {
+		log.warnf("no audio: %s", sdl.GetError()) // play on in silence
+	}
+
 	app.last_ticks = sdl.GetTicksNS()
 	log.info("Tiny Monopole started")
 	return .CONTINUE
@@ -106,6 +119,8 @@ app_iterate :: proc "c" (appstate: rawptr) -> sdl.AppResult {
 	if app.paused do return .CONTINUE
 
 	game.update(&app.game, f32(dt))
+	update_audio_latency(app, now)
+	game.audio_pump(&app.audio, &app.game)
 	when !IS_MOBILE {
 		follow_domain_orientation(app)
 	}
@@ -164,9 +179,11 @@ app_event :: proc "c" (appstate: rawptr, event: ^sdl.Event) -> sdl.AppResult {
 	// Lifecycle. With main callbacks SDL delivers these here right away.
 	case .WILL_ENTER_BACKGROUND:
 		app.paused = true
+		game.audio_pause(&app.audio, true)
 		log.info("background")
 	case .DID_ENTER_FOREGROUND:
 		app.paused = false
+		game.audio_pause(&app.audio, false)
 		app.last_ticks = sdl.GetTicksNS()
 		log.info("foreground")
 	case .LOW_MEMORY:
@@ -180,6 +197,7 @@ app_quit :: proc "c" (appstate: rawptr, result: sdl.AppResult) {
 	if app == nil do return
 	context = app.ctx
 
+	game.audio_quit(&app.audio)
 	if app.renderer != nil do sdl.DestroyRenderer(app.renderer)
 	if app.window != nil do sdl.DestroyWindow(app.window)
 	log.infof("Tiny Monopole quit: %v", result)

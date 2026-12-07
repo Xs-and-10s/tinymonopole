@@ -22,11 +22,14 @@ Monopole is offline-only.
 | `src/game/domains.odin`    | The Domain library: embedded, or hot-reloaded from disk on desktop.             |
 | `src/game/view.odin`       | Fitting a Domain to the screen; rotating landscape Domains on a portrait phone. |
 | `src/game/draw.odin`       | Rendering and the colour palette.                                               |
+| `src/game/audio.odin`      | Procedural sound effects (all synthesized, no files) and the mixer.             |
+| `src/audio_latency.odin`   | iOS: reads the audio route's latency (speaker vs Bluetooth).                    |
 | `domains/`                 | One JSON5 file per Domain.                                                      |
 | `tests/domains/`           | Headless tests: every Domain's solution works, waiting doesn't.                 |
 | `tests/flow/`              | Headless tests of the game flow: lives, restarts, where exits lead.             |
 | `tools/tune/`              | Plays a Domain file headless and prints the orb's path.                         |
 | `tools/shot/`              | Renders game frames headless to BMP (offscreen SDL, software renderer).         |
+| `tools/audio_preview/`     | Plays Level 1's solutions headless and writes the sound to WAV files.           |
 | `ios/project.yml`          | XcodeGen spec for the iOS app target.                                           |
 | `ios/main.c`               | Three-line C `main` that calls into the Odin library.                           |
 | `scripts/run_desktop.sh`   | Build and run on macOS/Linux, with Domain hot reload.                           |
@@ -86,7 +89,8 @@ pixelated look (block size, including off / whole scene or stars only),
 ## Playtest settings
 
 `playtest.json5` at the repo root holds the knobs worth trying on the phone:
-the pixelated look (4-point blocks; `0` for smooth), lives per Level, and the starting Domain. It's compiled
+the pixelated look (4-point blocks; `0` for smooth), lives per Level, the starting Domain, and sound (`volume`,
+`sfx_volume`, `mute`). It's compiled
 into the game, so edit it and press Run in Xcode (or run
 `scripts/run_desktop.sh`); no command line needed. On desktop the
 `LIVES=` and `START_DOMAIN=` variables still work and win over the file.
@@ -108,6 +112,7 @@ odin test tests/flow                         # links SDL3, opens no window
 odin run tools/tune -- domains/1.2.json5 0.5 # play a Domain headless, tap at 0.5 s
 odin run tools/shot -- 1.2 /tmp 393x852 0.5 0.2,1.0,2.0   # render frames to BMP
 # optional last arg: lives left at the start, e.g. ... 0.5 2.4 1
+odin run tools/audio_preview -- /tmp        # Level 1's sound to WAV, plus a cue list
 ```
 
 `tools/shot` needs SDL3 but no display; it uses SDL's offscreen video driver
