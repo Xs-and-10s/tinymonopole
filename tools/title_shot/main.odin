@@ -4,7 +4,8 @@ headless, as a numbered BMP sequence for stills and GIFs.
 
 	odin run tools/title_shot -- <style> <prompt> <out dir> <W>x<H> <seconds> <fps>
 
-style: dim, polarity, sideways, attract. prompt: fade, blink, solid.
+style: dim, polarity, sideways, attract, side_line, side_stack, side_dim,
+side_turn. prompt: fade, blink, solid.
 The attract style plays 1.1's solution on a loop behind the title; the others
 leave the orb clinging to its gate, as it waits for your first tap.
 */
@@ -58,6 +59,9 @@ main :: proc() {
 	// Skip the fade-in so a looping GIF doesn't flash: frames start once the
 	// title is up, and the prompt's breath lines up with the loop.
 	WARM :: f32(1.8)
+	// The turning style starts its clock as capture starts, so the GIF shows
+	// the upright hold and the turn.
+	if style == .side_turn do s.title.start = s.time + f64(WARM) - 0.6
 	for t < secs + WARM {
 		if style == .attract {
 			// Loop the solution: tap 0.5 s in, and come back to 1.1 after

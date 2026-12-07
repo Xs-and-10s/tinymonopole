@@ -31,7 +31,16 @@ Title_Style :: enum {
 	polarity,
 	sideways,
 	attract,
+	// Sideways with Dim's lettering (Mark, 2026-12-07): off-white, no orb
+	// O's, scrim, and the real orb drawn over the scrim so it's the only orb.
+	side_line,    // TINY MONOPOLE, one line
+	side_stack,   // small TINY over a big MONOPOLE
+	side_dim,     // Dim's TINY / MONO / POLE stack, turned with the Domain
+	side_turn,    // starts upright like Dim, then turns with the Domain
 }
+
+SIDE_TURN_HOLD :: 1.6 // seconds upright before the turn
+SIDE_TURN_TIME :: 0.7
 
 Prompt_Style :: enum {
 	fade,
@@ -112,6 +121,12 @@ Text_Look :: struct {
 cell_rect :: proc(r: ^sdl.Renderer, f: Text_Frame, cx, cy: f32, col: Color) {
 	p := f.origin + f.right * (cx * f.cell) + f.down * (cy * f.cell)
 	q := p + (f.right + f.down) * f.cell
+	if abs(f.right.x * f.right.y) > 1e-4 {
+		// Mid-turn: a rotated square.
+		pts := [4]Vec2{p, p + f.right * f.cell, q, p + f.down * f.cell}
+		fill(r, View{scale = 1}, pts[:], col)
+		return
+	}
 	rect := sdl.FRect{min(p.x, q.x), min(p.y, q.y), abs(q.x - p.x), abs(q.y - p.y)}
 	sdl.SetRenderDrawColorFloat(r, col.r, col.g, col.b, col.a)
 	sdl.RenderFillRect(r, &rect)
@@ -260,6 +275,65 @@ draw_title :: proc(s: ^State, r: ^sdl.Renderer, v: View) {
 			draw_text_centered(r, {mid.x, top + line * f32(i)}, right, down, cell, grid, word, look)
 		}
 		draw_text_centered(r, {mid.x, mid.y + sh * 0.3}, right, down, unit, grid, "TAP TO START", {col = prompt})
+	case .side_line, .side_stack, .side_dim, .side_turn:
+		draw_side_title(s, r, v, since, appear, unit, grid, prompt)
+	}
+}
+
+// The Domain's own right and down on screen.
+domain_axes :: proc(v: View) -> (o, right, down: Vec2) {
+	o = to_screen(v, v.focus)
+	rx := to_screen(v, v.focus + {1, 0}) - o
+	ry := to_screen(v, v.focus + {0, 1}) - o
+	right = rx / math.sqrt(rx.x * rx.x + rx.y * rx.y)
+	down = ry / math.sqrt(ry.x * ry.x + ry.y * ry.y)
+	return
+}
+
+draw_side_title :: proc(s: ^State, r: ^sdl.Renderer, v: View, since, appear, unit, grid: f32, prompt: Color) {
+	t := &s.title
+	grid := grid
+	o, right, down := domain_axes(v)
+	final_right := right
+	k: f32 = 1
+	if t.style == .side_turn {
+		// Upright first, then swing round to the Domain's frame.
+		k = ease((since - SIDE_TURN_HOLD) / SIDE_TURN_TIME)
+		target := math.atan2(right.y, right.x)
+		a := target * k
+		right = {math.cos(a), math.sin(a)}
+		down = {-math.sin(a), math.cos(a)}
+		if k > 0 && k < 1 do grid = 0 // no snapping mid-turn
+	}
+	scrim(r, s.screen, with_alpha(GROUND, 0.62 * appear))
+	// The real orb, over the scrim: the only orb on screen.
+	draw_orb(s, r, v)
+
+	look := Text_Look{col = with_alpha(NEUTRAL, appear), shadow = with_alpha(GROUND, 0.9 * appear)}
+	small := Text_Look{col = with_alpha(NEUTRAL, 0.8 * appear)}
+	switch t.style {
+	case .side_line:
+		cell := unit * 2
+		draw_text_centered(r, o - down * (cell * 2.5), right, down, cell, grid, "TINY MONOPOLE", look)
+		draw_text_centered(r, o + down * (cell * 8), right, down, unit, grid, "TAP TO START", {col = prompt})
+	case .side_stack:
+		big := unit * 3
+		draw_text_centered(r, o - down * (big * 9.6), right, down, unit * 2, grid, "TINY", small)
+		draw_text_centered(r, o - down * (big * 1.5), right, down, big, grid, "MONOPOLE", look)
+		draw_text_centered(r, o + down * (big * 6.5), right, down, unit, grid, "TAP TO START", {col = prompt})
+	case .side_dim, .side_turn:
+		cell := unit * 3
+		line := 9 * cell
+		// Sideways the stack sits toward the Domain's start and the prompt at
+		// its far end; upright (before side_turn turns) they're centred, the
+		// prompt below. Mid-turn they slide between the two.
+		c := math.lerp(Vec2{0, -line * 0.4}, -final_right * (line * 1.1), k)
+		pr := math.lerp(Vec2{0, s.safe[3] * 0.3}, final_right * (line * 2.2), k)
+		for word, i in ([3]string{"TINY", "MONO", "POLE"}) {
+			draw_text_centered(r, o + c + down * (line * f32(i - 1)), right, down, cell, grid, word, look)
+		}
+		draw_text_centered(r, o + pr, right, down, unit, grid, "TAP TO START", {col = prompt})
+	case .dim, .polarity, .sideways, .attract:
 	}
 }
 
